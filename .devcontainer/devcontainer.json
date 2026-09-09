@@ -1,12 +1,5 @@
 {
   "build": { "dockerfile": "Dockerfile", "context": ".." },
-  "mounts": [
-    {
-      "source": "${localWorkspaceFolder}/.devcontainer/claude-code/settings.local.json",
-      "target": "${containerWorkspaceFolder}/.claude/settings.local.json",
-      "type": "bind"
-    }
-  ],
   "postStartCommand": "pip install --break-system-packages --no-cache-dir --quiet -e ${containerWorkspaceFolder}",
   "customizations": {
     "agent-sandbox": {}
