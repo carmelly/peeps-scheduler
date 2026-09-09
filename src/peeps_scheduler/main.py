@@ -3,6 +3,7 @@ import logging
 import os
 import sys
 from pathlib import Path
+import argcomplete
 from peeps_scheduler import constants, utils
 from peeps_scheduler.data_manager import get_data_manager
 from peeps_scheduler.scheduler import Scheduler
@@ -102,6 +103,7 @@ def main():
         help="Results filename (default: results.json)",
     )
 
+    argcomplete.autocomplete(parser)
     args = parser.parse_args()
     utils.setup_logging(verbose=args.verbose)
 

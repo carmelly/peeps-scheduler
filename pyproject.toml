@@ -9,7 +9,11 @@ description = "West Coast Swing scheduling system"
 requires-python = ">=3.12"
 dependencies = [
   "pydantic[email]>=2.0.0",
+  "argcomplete>=3.0",
 ]
+
+[project.scripts]
+peeps-scheduler = "peeps_scheduler.main:main"
 
 [project.optional-dependencies]
 dev = [
