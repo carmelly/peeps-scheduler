@@ -575,6 +575,14 @@ class EventSequence:
         self.one_sided_fulfilled = 0
         self.normalized_utilization = 0
 
+    @property
+    def unscheduled_peeps(self) -> list["Peep"]:
+        """Peeps who responded and had availability but were not scheduled."""
+        return sorted(
+            (p for p in self.peeps if p.responded and p.availability and p.num_events == 0),
+            key=lambda p: p.name,
+        )
+
     def to_dict(self):
         return {
             "valid_events": [
@@ -613,6 +621,11 @@ class EventSequence:
             "mutual_repeat_fulfilled": self.mutual_repeat_fulfilled,
             "one_sided_fulfilled": self.one_sided_fulfilled,
             "system_weight": self.system_weight,
+            "normalized_utilization": round(self.normalized_utilization, 2),
+            "unscheduled_peeps": [
+                {"id": peep.id, "name": peep.name, "role": peep.role.value}
+                for peep in self.unscheduled_peeps
+            ],
         }
 
     def finalize(self):
@@ -768,10 +781,8 @@ class EventSequence:
             result += f"\n\t  {event.get_participants_str(Role.LEADER)}"
             result += f"\n\t  {event.get_participants_str(Role.FOLLOWER)}"
 
-        unassigned = [
-            p.name for p in self.peeps if p.responded and p.availability and p.num_events == 0
-        ]
-        result += f"\n\tUnscheduled Peeps ({len(unassigned)}): {', '.join(sorted(unassigned)) if unassigned else 'None'}"
+        unassigned = [p.name for p in self.unscheduled_peeps]
+        result += f"\n\tUnscheduled Peeps ({len(unassigned)}): {', '.join(unassigned) if unassigned else 'None'}"
 
         return result
 

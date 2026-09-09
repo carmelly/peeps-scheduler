@@ -481,6 +481,35 @@ class TestEventSequenceDataConversion:
         assert data["mutual_repeat_fulfilled"] == 1
         assert data["one_sided_fulfilled"] == 1
 
+    def test_to_dict_includes_normalized_utilization(self):
+        """Test that to_dict reports normalized_utilization, not just __str__."""
+        sequence = EventSequence([], [])
+        sequence.normalized_utilization = 50.0
+
+        data = sequence.to_dict()
+
+        assert data["normalized_utilization"] == 50.0
+
+    def test_to_dict_includes_unscheduled_peeps(self, event_factory, peep_factory):
+        """Test that to_dict lists peeps who responded, had availability, but weren't scheduled."""
+        event = event_factory(id=1)
+        scheduled = peep_factory(id=1, availability=[1])
+        unscheduled = peep_factory(id=2, availability=[1], role=Role.FOLLOWER)
+        no_availability = peep_factory(id=3, availability=[])
+        did_not_respond = peep_factory(id=4, availability=[1], responded=False)
+
+        event.add_attendee(scheduled, Role.LEADER)
+        scheduled.num_events = 1
+
+        sequence = EventSequence([event], [scheduled, unscheduled, no_availability, did_not_respond])
+        sequence.valid_events = [event]
+
+        data = sequence.to_dict()
+
+        assert data["unscheduled_peeps"] == [
+            {"id": unscheduled.id, "name": unscheduled.name, "role": "follower"}
+        ]
+
     def test_to_dict_serializes_valid_events_with_attendees(self, event_factory, peep_factory):
         """Test that to_dict properly serializes valid events with attendee info."""
         event = event_factory(id=42)

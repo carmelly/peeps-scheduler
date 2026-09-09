@@ -106,9 +106,11 @@
   ],
   "num_unique_attendees": 24,
   "priority_fulfilled": 1,
-  "system_weight": 29,
   "partnerships_fulfilled": 0,
   "mutual_unique_fulfilled": 0,
   "mutual_repeat_fulfilled": 0,
-  "one_sided_fulfilled": 0
+  "one_sided_fulfilled": 0,
+  "system_weight": 29,
+  "normalized_utilization": 94.44,
+  "unscheduled_peeps": []
 }
