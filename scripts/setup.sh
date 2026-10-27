@@ -1,11 +1,14 @@
 #!/bin/bash
 # Setup script for peeps-scheduler
-# Initializes Python environment for production or development
+# Configures git hooks, hydrates the peeps-config overlay, installs Node deps
 # Usage: ./scripts/setup.sh [--dev]
 #
+# Python dependencies are not installed here. The sandbox image holds them in
+# /opt/venv. See .devcontainer/README.md.
+#
 # Modes:
-#   ./scripts/setup.sh          Production: Python production dependencies only
-#   ./scripts/setup.sh --dev    Development: Python dev deps + Node deps + hydration
+#   ./scripts/setup.sh          Production: nothing to do
+#   ./scripts/setup.sh --dev    Development: git hooks + hydration + Node deps
 
 set -e
 
@@ -22,8 +25,8 @@ elif [ -n "$1" ]; then
     echo "Usage: $0 [--dev]"
     echo ""
     echo "Modes:"
-    echo "  $0              Production: Python production dependencies only"
-    echo "  $0 --dev        Development: Python dev deps + Node deps + hydration"
+    echo "  $0              Production: nothing to do"
+    echo "  $0 --dev        Development: git hooks + hydration + Node deps"
     exit 1
 fi
 
@@ -48,25 +51,9 @@ if [ "$MODE" = "dev" ]; then
     echo ""
 fi
 
-# Check for virtual environment and install dependencies
-if [ -d ".venv" ]; then
-    print_status "info" "Installing Python dependencies..."
-    source .venv/bin/activate
-    if [ -f "pyproject.toml" ]; then
-        if [ "$MODE" = "dev" ]; then
-            python -m pip install -e ".[dev]"
-            print_status "success" "Development dependencies installed"
-        else
-            python -m pip install -e .
-            print_status "success" "Production dependencies installed"
-        fi
-    else
-        print_status "info" "No pyproject.toml found"
-    fi
-else
-    print_status "info" "No virtual environment found, skipping dependency installation"
-    print_status "info" "Run: python3 -m venv .venv && source .venv/bin/activate"
-fi
+# No Python setup here. The sandbox image builds /opt/venv from pyproject.toml
+# and uv.lock, and devcontainer.json's postStartCommand does the editable
+# install into it at every container start.
 
 # Development-only: Install Node dependencies
 if [ "$MODE" = "dev" ]; then

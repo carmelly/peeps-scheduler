@@ -1,6 +1,18 @@
 {
   "build": { "dockerfile": "Dockerfile", "context": ".." },
-  "postStartCommand": "pip install --break-system-packages --no-cache-dir --quiet -e ${containerWorkspaceFolder}",
+  "mounts": [
+    {
+      "source": "/mnt/e/Google Drive/Obsidian/Personal",
+      "target": "/workspaces/vault",
+      "type": "bind"
+    }
+  ],
+  "containerEnv": {
+    "OBSIDIAN_VAULT_PATH": "/workspaces/vault",
+    "PKM_PLUGIN_ROOT": "/root/.agents/plugins/pkm",
+    "CLAUDE_CODE_PLUGIN_DIRS": "/root/.agents/plugins/pkm"
+  },
+  "postStartCommand": "uv pip install --python /opt/venv/bin/python --no-deps --quiet -e ${containerWorkspaceFolder}",
   "customizations": {
     "agent-sandbox": {}
   }

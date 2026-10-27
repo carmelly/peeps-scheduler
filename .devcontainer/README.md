@@ -16,21 +16,41 @@ Different changes need different commands:
 
 ## What's here
 
-- `Dockerfile`: installs Python and Node dependencies from `pyproject.toml`
-  and `package.json`, plus a pre-baked VS Code Server (see below).
+- `Dockerfile`: installs Python dependencies with `uv sync` from
+  `pyproject.toml` and `uv.lock`, Node dependencies from `package.json`, plus
+  a pre-baked VS Code Server (see below).
 - `claude-code/settings.local.json`: mounted to `.claude/settings.local.json`
   inside the container. Sets `autoMemoryDirectory` so Claude Code's memory
   lands in this project's own `.claude/memory/` (via the `peeps-config`
   submodule), not pooled with other projects.
 
-## `pip install -e .` runs on start, not at build time
+## The Python environment lives at `/opt/venv`
 
-`postStartCommand` runs `pip install -e .` each time the sandbox starts or
-resumes. This cannot happen in the `Dockerfile` instead: the real `src/`
-tree is not part of the image. Only `pyproject.toml` and `package.json` are
-copied in, to install dependencies. The project's actual source code arrives
-later, as a bind mount, when the container starts. The editable install has
-to wait until then too.
+`uv sync --frozen` builds `/opt/venv` at image build time, from
+`pyproject.toml` and `uv.lock`, and the `Dockerfile` puts `/opt/venv/bin`
+first on `PATH`. So `python`, `pytest` and `ruff` all resolve there, with no
+activation.
+
+The venv is in the image, not in the workspace. A `.venv` inside the project
+directory would be hidden by the bind mount at start, so it cannot work
+there. A `.venv` left over on the host is also ignored in the container,
+because nothing activates it and `/opt/venv/bin` comes first.
+
+`uv.lock` is committed. To change a dependency: edit `pyproject.toml`, run
+`uv lock`, commit both files, then `agent-sandbox rebuild peeps-scheduler`.
+
+## The editable install runs on start, not at build time
+
+`postStartCommand` runs `uv pip install --no-deps -e .` into `/opt/venv`
+each time the sandbox starts or resumes. This cannot happen in the
+`Dockerfile` instead: the real `src/` tree is not part of the image. Only
+`pyproject.toml`, `uv.lock` and `package.json` are copied in, to install
+dependencies. The project's actual source code arrives later, as a bind
+mount, when the container starts. The editable install has to wait until
+then too.
+
+`--no-deps` is safe because `uv sync` already installed every dependency
+from the lock file.
 
 This is also why the CLI works without `PYTHONPATH=src` set: the editable
 install puts `peeps_scheduler` on the interpreter's import path directly.
