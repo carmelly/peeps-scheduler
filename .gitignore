@@ -38,3 +38,6 @@ logs/
 *.log
 # Worktrees
 /worktrees/
+
+# Container secrets
+.devcontainer/secrets.env
