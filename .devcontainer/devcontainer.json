@@ -2,8 +2,13 @@
   "build": { "dockerfile": "Dockerfile", "context": ".." },
   "mounts": [
     { "source": "/mnt/e/Google Drive/Obsidian/Personal", "target": "/workspaces/vault", "type": "bind" },
-    { "source": "/home/carmelly/code/pkm-assistant/plugins/pkm", "target": "/root/.agents/plugins/pkm", "type": "bind", "readonly": true },
-    { "source": "peeps-scheduler-vscode-server", "target": "/root/.vscode-server", "type": "volume" } 
+    {
+      "source": "/home/carmelly/code/pkm-assistant/plugins/pkm",
+      "target": "/root/.agents/plugins/pkm",
+      "type": "bind",
+      "readonly": true
+    },
+    { "source": "peeps-scheduler-vscode-server", "target": "/root/.vscode-server", "type": "volume" }
   ],
   "containerEnv": {
     "OBSIDIAN_VAULT_PATH": "/workspaces/vault",
