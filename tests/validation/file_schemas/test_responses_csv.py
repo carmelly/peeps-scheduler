@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 import pytest
 from pydantic import ValidationError
@@ -157,19 +158,90 @@ class TestResponsesCsvFileSchema:
         assert len(schema.responses) == 2
         assert all(isinstance(row, ResponseCsvRowSchema) for row in schema.responses)
 
-    def test_duplicate_email_raises(self, ctx):
-        with pytest.raises(ValidationError) as e:
+    def test_duplicate_email_keeps_newest_response(self, ctx):
+        """Resubmitted form: the newest response by timestamp replaces older ones."""
+        schema = ResponsesCsvFileSchema.model_validate(
+            {
+                "responses": [
+                    response_data(
+                        {"Email Address": "alice@test.com", "Timestamp": "1/2/2020 12:00:00"}
+                    ),
+                    response_data({"Name": "Bob Beta", "Email Address": "bob@test.com"}),
+                    response_data(
+                        {
+                            "Email Address": "AliCe@TEST.com",
+                            "Timestamp": "1/1/2020 12:00:00",
+                            "Max Sessions": "1",
+                        }
+                    ),
+                ]
+            },
+            context={"ctx": ctx},
+        )
+
+        assert [row.email_address for row in schema.responses] == [
+            "alice@test.com",
+            "bob@test.com",
+        ]
+        assert schema.responses[0].max_sessions == 2
+
+    def test_duplicate_email_same_timestamp_keeps_later_row(self, ctx):
+        schema = ResponsesCsvFileSchema.model_validate(
+            {
+                "responses": [
+                    response_data({"Max Sessions": "1"}),
+                    response_data({"Max Sessions": "3"}),
+                ]
+            },
+            context={"ctx": ctx},
+        )
+
+        assert len(schema.responses) == 1
+        assert schema.responses[0].max_sessions == 3
+
+    def test_duplicate_email_logs_warning(self, ctx, caplog):
+        with caplog.at_level(logging.WARNING):
             ResponsesCsvFileSchema.model_validate(
                 {
                     "responses": [
-                        response_data({"Email Address": "AliCe@TEST.com"}),
-                        response_data({"Email Address": "alice@test.com"}),
+                        response_data({"Timestamp": "1/1/2020 12:00:00"}),
+                        response_data({"Timestamp": "1/3/2020 09:30:00"}),
                     ]
                 },
                 context={"ctx": ctx},
             )
 
-        assert_error_for_model(e.value.errors(), "duplicate email")
+        warnings = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+        assert len(warnings) == 1
+        assert "alice@test.com" in warnings[0]
+        assert "2020-01-01 12:00:00" in warnings[0]
+        assert "2020-01-03 09:30:00" in warnings[0]
+
+    def test_events_ignore_dropped_duplicate_response(self, ctx):
+        """An event listed only in a replaced response is not extracted."""
+        schema = ResponsesCsvFileSchema.model_validate(
+            {
+                "responses": [
+                    response_data(
+                        {
+                            "Timestamp": "1/1/2020 12:00:00",
+                            "Availability": "Sunday January 5 - 2pm",
+                        }
+                    ),
+                    response_data(
+                        {
+                            "Timestamp": "1/2/2020 12:00:00",
+                            "Availability": "Saturday January 4 - 1pm",
+                        }
+                    ),
+                ]
+            },
+            context={"ctx": ctx},
+        )
+
+        assert [event.start for event in schema.events] == [
+            datetime(2020, 1, 4, 13, 0, tzinfo=ctx.tz)
+        ]
 
     def test_duplicate_start_dt_raises(self, ctx):
         with pytest.raises(ValidationError) as e:

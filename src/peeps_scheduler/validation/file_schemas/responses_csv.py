@@ -1,3 +1,4 @@
+import logging
 import re
 from datetime import datetime
 from pydantic import (
@@ -128,11 +129,23 @@ class ResponsesCsvFileSchema(BaseModel):
 
     @field_validator("responses", mode="after")
     @classmethod
-    def validate_unique_emails(cls, v):
-        """Ensure all email addresses in responses are unique."""
-        emails = [normalize_email_for_match(row.email_address) for row in v if row.email_address]
-        validate_unique(emails, msg="duplicate email")
-        return v
+    def keep_newest_response_per_email(cls, v):
+        """Keep only the newest response per email; a resubmitted form replaces the older one."""
+        newest_by_email = {}
+        for row in v:
+            key = normalize_email_for_match(row.email_address)
+            kept = newest_by_email.get(key)
+            if kept is None:
+                newest_by_email[key] = row
+                continue
+            newer, older = (row, kept) if row.timestamp >= kept.timestamp else (kept, row)
+            logging.warning(
+                f"Duplicate response for {row.email_address}: using {newer.timestamp}, "
+                f"ignoring {older.timestamp}"
+            )
+            newest_by_email[key] = newer
+        kept_rows = {id(row) for row in newest_by_email.values()}
+        return [row for row in v if id(row) in kept_rows]
 
     @field_validator("event_rows", mode="after")
     @classmethod
