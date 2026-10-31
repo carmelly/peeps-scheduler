@@ -102,9 +102,23 @@ def main():
         default="results.json",
         help="Results filename (default: results.json)",
     )
+    pretty_results_parser.add_argument(
+        "--markdown",
+        action="store_true",
+        help="Print Notion-ready markdown",
+    )
+    pretty_results_parser.add_argument(
+        "--attendance",
+        action="store_true",
+        help="Build from actual_attendance.json in the past-session format; requires --markdown",
+    )
 
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
+
+    if args.command == "pretty-results" and args.attendance and not args.markdown:
+        pretty_results_parser.error("--attendance requires --markdown")
+
     utils.setup_logging(verbose=args.verbose)
 
     # Routing logic
@@ -138,7 +152,12 @@ def main():
 
         run_availability_report(args.data_folder)
     elif args.command == "pretty-results":
-        utils.print_results_summary(args.period_folder, results_filename=args.results_file)
+        utils.print_results_summary(
+            args.period_folder,
+            results_filename=args.results_file,
+            markdown=args.markdown,
+            attendance=args.attendance,
+        )
     else:
         parser.print_help()
 
