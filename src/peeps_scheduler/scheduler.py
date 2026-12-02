@@ -416,7 +416,11 @@ class Scheduler:
                 sanitized_events, peeps, self.max_events
             )
 
-        # Try events with different max per role to get the *actual* best sequence
+        # Try events with different max per role to get the *actual* best sequence.
+        # Assignment is one greedy pass, and event_limit is a budget shared across the
+        # sequence: an early event filled to its real max_role can spend a scarce peep's
+        # only slot and drop a later event below ABS_MIN_ROLE. A lower cap leaves that
+        # peep free. See test_capping_below_max_role_can_raise_num_unique_attendees.
         all_sequences = []
         for target_max in range(constants.ABS_MIN_ROLE, constants.ABS_MAX_ROLE + 1):
             self.target_max = target_max
