@@ -114,6 +114,10 @@ class PeriodFileSchema(BaseModel):
             self.cancelled_member_availability,
         )
         validate_topics(self.topics)
+        # Topics in period_config.json and Deep Dive Topics votes in responses.csv must
+        # come together. One without the other means the month was set up wrong (the
+        # topic list or the form question is missing). Fail here rather than assign
+        # topics nobody voted on, or drop the votes.
         has_response_topics = any(
             response.deep_dive_topics for response in self.responses.responses
         )
