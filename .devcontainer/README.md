@@ -19,10 +19,8 @@ Different changes need different commands:
 - `Dockerfile`: installs Python dependencies with `uv sync` from
   `pyproject.toml` and `uv.lock`, Node dependencies from `package.json`, plus
   a pre-baked VS Code Server (see below).
-- `claude-code/settings.local.json`: mounted to `.claude/settings.local.json`
-  inside the container. Sets `autoMemoryDirectory` so Claude Code's memory
-  lands in this project's own `.claude/memory/` (via the `peeps-config`
-  submodule), not pooled with other projects.
+- `claude-code/managed-settings.json`: Claude Code settings for this sandbox.
+  It turns auto-memory off: the vault holds this project's memory.
 
 ## The Python environment lives at `/opt/venv`
 

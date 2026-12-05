@@ -1,6 +1,6 @@
 #!/bin/bash
 # Setup script for peeps-scheduler
-# Configures git hooks, hydrates the peeps-config overlay, installs Node deps
+# Configures git hooks, installs Node deps
 # Usage: ./scripts/setup.sh [--dev]
 #
 # Python dependencies are not installed here. The sandbox image holds them in
@@ -8,7 +8,7 @@
 #
 # Modes:
 #   ./scripts/setup.sh          Production: nothing to do
-#   ./scripts/setup.sh --dev    Development: git hooks + hydration + Node deps
+#   ./scripts/setup.sh --dev    Development: git hooks + Node deps
 
 set -e
 
@@ -26,27 +26,18 @@ elif [ -n "$1" ]; then
     echo ""
     echo "Modes:"
     echo "  $0              Production: nothing to do"
-    echo "  $0 --dev        Development: git hooks + hydration + Node deps"
+    echo "  $0 --dev        Development: git hooks + Node deps"
     exit 1
 fi
 
 print_status "info" "Setting up project ($MODE mode)..."
 echo ""
 
-# Development-only: Initialize git hooks and hydrate
+# Development-only: Initialize git hooks
 if [ "$MODE" = "dev" ]; then
     print_status "info" "Initializing git hooks..."
     git config core.hooksPath .githooks
     print_status "success" "Git hooks configured"
-
-    echo ""
-
-    if [ -d "peeps-config" ]; then
-        print_status "info" "Configuring submodules..."
-        ./peeps-config/scripts/hydrate.sh
-    else
-        print_status "info" "peeps-config not found, skipping submodule setup"
-    fi
 
     echo ""
 fi

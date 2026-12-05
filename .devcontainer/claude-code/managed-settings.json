@@ -3,5 +3,5 @@
     "defaultMode": "auto"
   },
   "enableAllProjectMcpServers": true,
-  "autoMemoryDirectory": "/workspaces/peeps-scheduler/.claude/memory"
+  "autoMemoryEnabled": false
 }

@@ -10,10 +10,8 @@ dist/
 lcov.info
 htmlcov/
 
-# AI Agent Configuration (symlinked from peeps-config/overlay/)
+# Agent configuration (Stow links into ../peeps-config)
 /.claude
-/.codex
-/.apm
 CLAUDE.md
 
 

@@ -56,7 +56,7 @@ if [ "$FIX" = true ] && [ ${#FILES[@]} -eq 0 ]; then
     echo "Examples:"
     echo "  ./scripts/check-md.sh --fix README.md"
     echo "  ./scripts/check-md.sh --fix docs/"
-    echo "  ./scripts/check-md.sh --fix peeps-config/overlay/.claude/"
+    echo "  ./scripts/check-md.sh --fix .claude/"
     exit 1
 fi
 

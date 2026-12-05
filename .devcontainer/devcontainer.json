@@ -2,6 +2,7 @@
   "build": { "dockerfile": "Dockerfile", "context": ".." },
   "mounts": [
     { "source": "/mnt/e/Google Drive/Obsidian/Personal", "target": "/workspaces/vault", "type": "bind" },
+    { "source": "/home/carmelly/code/peeps-config", "target": "/workspaces/peeps-config", "type": "bind" },
     {
       "source": "/home/carmelly/code/pkm-assistant/plugins/pkm",
       "target": "/root/.agents/plugins/pkm",
