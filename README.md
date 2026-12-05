@@ -81,8 +81,6 @@ Database infrastructure is complete on the `db-migration` branch. Remaining work
 
 Future phases will add web-based interfaces, real-time collaboration, and multi-user workflows.
 
-For detailed implementation plans, see `.apm/Implementation_Plan.md`.
-
 ## Documentation
 
 - **Architecture Overview:** `docs/architecture/baseline-v1-overview.md`

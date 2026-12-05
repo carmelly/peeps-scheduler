@@ -1249,7 +1249,6 @@ python main.py run \
 
 ```text
 peeps_scheduler/
-├── .apm/                    # APM session management (Task 0.1+)
 ├── .claude/                 # Claude Code configuration
 ├── .venv/                   # Python virtual environment
 ├── db/                      # Database utilities
@@ -1306,12 +1305,6 @@ peeps_scheduler/
   - `migrate.py` - Schema migrations (not yet active)
   - `period_report.py` - Generate period summary reports
   - `sqlite3.exe` - SQLite CLI for Windows
-
-#### .apm/
-
-- **Purpose:** Agentic Project Management session tracking
-- **Created:** Task 0.1 (this documentation task)
-- **Contents:** Memory logs, guides, task prompts
 
 ---
 
