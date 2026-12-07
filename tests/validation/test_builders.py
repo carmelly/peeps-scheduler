@@ -616,3 +616,55 @@ class TestBuildResultsEvents:
         assert peeps[1] in event.followers
         assert peeps[2] in event.alt_leaders
         assert peeps[3] in event.alt_followers
+
+
+@pytest.mark.parametrize(
+    "build,schema_class,payload_builder,event_builder,extra",
+    [
+        (
+            build_attendance_events,
+            ActualAttendanceJsonSchema,
+            attendance_data,
+            attendance_event_data,
+            {},
+        ),
+        (
+            build_results_events,
+            ResultsJsonSchema,
+            results_data,
+            result_event_data,
+            {"alternates": []},
+        ),
+    ],
+    ids=["attendance", "results"],
+)
+def test_recorded_roster_above_the_class_cap_builds(
+    build, schema_class, payload_builder, event_builder, extra, peep_factory, ctx
+):
+    """A recorded roster is a fact: it builds even above max_role (3 per role for 60 min)."""
+    followers = [peep_factory(id=i, role=Role.FOLLOWER) for i in range(1, 5)]
+    payload = payload_builder(
+        {
+            "valid_events": [
+                event_builder(
+                    {
+                        "id": 0,
+                        "date": "2020-01-04 13:00",
+                        "duration_minutes": 60,
+                        "attendees": [
+                            {"id": peep.id, "name": name, "role": "follower"}
+                            for peep, name in zip(
+                                followers, ["Ann", "Bea", "Cat", "Dee"], strict=True
+                            )
+                        ],
+                        **extra,
+                    }
+                )
+            ]
+        }
+    )
+    schema = schema_class.model_validate(payload, context={"ctx": ctx})
+
+    events = build(schema, followers)
+
+    assert events[0].followers == tuple(followers)

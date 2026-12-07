@@ -5,12 +5,19 @@ Provides composable functions for loading, validating, and converting period dat
 """
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from pydantic import ValidationError
 from peeps_scheduler import file_io
-from peeps_scheduler.constants import DEFAULT_TIMEZONE
-from peeps_scheduler.models import CancelledMemberAvailability, Event, PartnershipRequest, Peep
+from peeps_scheduler.constants import DATE_FORMAT, DEFAULT_TIMEZONE
+from peeps_scheduler.models import (
+    CancelledMemberAvailability,
+    Event,
+    PartnershipRequest,
+    Peep,
+    Role,
+)
 from peeps_scheduler.validation.builders import (
     build_attendance_events,
     build_cancelled_availability,
@@ -72,7 +79,23 @@ def load_and_validate_period(
     except ValidationError as exc:
         file_path = _infer_validation_file(exc, Path(period_path))
         raise FileValidationError(str(file_path), exc) from exc
-    return to_period_data(period_schema, year)
+    period_data = to_period_data(period_schema, year)
+    period_name = Path(period_path).name
+    _warn_over_cap(period_name, "results.json", period_data.results_events)
+    _warn_over_cap(period_name, "actual_attendance.json", period_data.attendance_events)
+    return period_data
+
+
+def _warn_over_cap(period_name: str, file_name: str, events: list[Event]) -> None:
+    """Log each recorded role above the class cap; the roster loads as recorded."""
+    for event in events:
+        for role, attendees in ((Role.LEADER, event.leaders), (Role.FOLLOWER, event.followers)):
+            if len(attendees) > event.max_role:
+                logging.warning(
+                    f"{period_name} {file_name}: event {event.id} on "
+                    f"{event.date.strftime(DATE_FORMAT)} has {len(attendees)} {role.value}s, "
+                    f"above the class cap of {event.max_role}; loaded as recorded"
+                )
 
 
 def _infer_validation_file(error: ValidationError, period_dir: Path) -> Path:

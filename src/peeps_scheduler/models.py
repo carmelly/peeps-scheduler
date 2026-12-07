@@ -226,11 +226,13 @@ class Event:
     # 	else:
     # 		self._alt_followers = peeps
 
-    def add_attendee(self, peep: Peep, role: Role):
+    def add_attendee(self, peep: Peep, role: Role, *, enforce_cap: bool = True):
         """
         Adds peep to the appropriate role list and tracks assignment order.
+
+        enforce_cap=False is for a recorded roster, which can exceed max_role.
         """
-        if self.is_full(role):
+        if enforce_cap and self.is_full(role):
             logging.error(f"Attempted to overfill {role.value} for Event {self.id}")
             raise RuntimeError(f"Too many attendees in role {role.value} for Event {self.id}")
 

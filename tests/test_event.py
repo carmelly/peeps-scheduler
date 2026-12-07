@@ -53,6 +53,20 @@ class TestEventAttendeeManagement:
         with pytest.raises(RuntimeError, match="Too many attendees in role leader"):
             event.add_attendee(overflow_peep, Role.LEADER)
 
+    def test_add_attendee_without_cap_accepts_a_recorded_roster_above_max_role(
+        self, event_factory, peep_factory
+    ):
+        """A recorded roster can exceed the class cap; duplicates stay refused."""
+        event = event_factory(duration_minutes=60)  # 60min = max 3 per role
+        leaders = [peep_factory(id=i + 1, role=Role.LEADER) for i in range(4)]
+
+        for leader in leaders:
+            event.add_attendee(leader, Role.LEADER, enforce_cap=False)
+
+        assert event.leaders == tuple(leaders)
+        with pytest.raises(RuntimeError, match="Cannot add attendee twice"):
+            event.add_attendee(leaders[0], Role.LEADER, enforce_cap=False)
+
     def test_add_attendee_prevents_duplicates(self, event_factory, peep_factory):
         """Test that same peep cannot be added twice."""
         event = event_factory()

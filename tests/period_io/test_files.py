@@ -2,6 +2,7 @@
 
 import csv
 import json
+import logging
 from dataclasses import replace
 import pytest
 from peeps_scheduler.file_io import PEEPS_CSV_FIELDS
@@ -68,6 +69,43 @@ class TestFilePeriodLoader:
 
         with pytest.raises(FileNotFoundError):
             FilePeriodLoader(period_root).load(period, **kwargs)
+
+    def test_loads_recorded_rosters_above_the_class_cap_with_a_warning(self, period_root, caplog):
+        # A 60-minute class allows 3 per role; both files record 4 followers.
+        over_cap = {
+            "id": 0,
+            "date": "2026-06-06 16:00",
+            "duration_minutes": 60,
+            "attendees": [
+                {"id": 1, "name": "Alice", "role": "leader"},
+                {"id": 2, "name": "Bob", "role": "follower"},
+                {"id": 3, "name": "Cara", "role": "follower"},
+                {"id": 4, "name": "Dan Delta", "role": "follower"},
+                {"id": 5, "name": "Eve", "role": "follower"},
+            ],
+        }
+        folder = period_root / "2026-06"
+        (folder / "actual_attendance.json").write_text(json.dumps({"valid_events": [over_cap]}))
+        (folder / "results.json").write_text(
+            json.dumps({"valid_events": [{**over_cap, "alternates": []}]})
+        )
+
+        with caplog.at_level(logging.WARNING):
+            loaded = FilePeriodLoader(period_root).load("2026-06")
+
+        assert [len(e.followers) for e in loaded.results_events] == [4]
+        assert [len(e.followers) for e in loaded.attendance_events] == [4]
+        warnings = [r.getMessage() for r in caplog.records if "class cap" in r.getMessage()]
+        assert warnings == [
+            (
+                "2026-06 results.json: event 0 on 2026-06-06 16:00 has 4 followers, "
+                "above the class cap of 3; loaded as recorded"
+            ),
+            (
+                "2026-06 actual_attendance.json: event 0 on 2026-06-06 16:00 has 4 followers, "
+                "above the class cap of 3; loaded as recorded"
+            ),
+        ]
 
     def test_rejects_period_name_without_year(self, period_root):
         (period_root / "spring").mkdir()
