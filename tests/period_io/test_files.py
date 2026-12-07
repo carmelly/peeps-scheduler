@@ -212,6 +212,23 @@ class TestFilePeriodSaverPeriod:
         reloaded = FilePeriodLoader(target).load("2026-06")
         assert period_snapshot(reloaded) == period_snapshot(fuller)
 
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "Peep.role holds the response's primary role, so save_period writes it as the "
+            "member role; PeriodData keeps no separate member role"
+        ),
+    )
+    def test_save_period_keeps_the_member_role(self, period_root, tmp_path):
+        # Member 3 is a leader in members.csv and answered the form as a follower.
+        data = FilePeriodLoader(period_root).load("2026-06")
+
+        FilePeriodSaver(tmp_path).save_period("2026-06", data)
+
+        with (tmp_path / "2026-06" / "members.csv").open(encoding="utf-8") as f:
+            roles = {row["id"]: row["Role"].lower() for row in csv.DictReader(f)}
+        assert roles["3"] == "leader"
+
     def test_file_store_pairs_with_another_store(self, period_root, tmp_path):
         memory = InMemoryPeriodStore()
         target = tmp_path / "target"
