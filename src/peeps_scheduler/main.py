@@ -2,10 +2,12 @@ import argparse
 import logging
 import os
 import sys
+from datetime import date
 from pathlib import Path
 import argcomplete
 from peeps_scheduler import constants, utils
 from peeps_scheduler.data_manager import get_data_manager
+from peeps_scheduler.members import add_member_to_file
 from peeps_scheduler.scheduler import Scheduler
 from peeps_scheduler.validation import FileValidationError, load_and_validate_period
 
@@ -113,6 +115,54 @@ def main():
         help="Build from actual_attendance.json in the past-session format; requires --markdown",
     )
 
+    # Add member command
+    add_member_parser = subparsers.add_parser(
+        "add-member", help="Add a new member to the members.csv file"
+    )
+    add_member_parser.add_argument(
+        "--period-folder",
+        required=True,
+        help="Period folder containing members.csv",
+    )
+    add_member_parser.add_argument(
+        "--name",
+        required=True,
+        help="Full name of the member",
+    )
+    add_member_parser.add_argument(
+        "--role",
+        required=True,
+        choices=["Leader", "Follower"],
+        help="Role of the member",
+    )
+    add_member_parser.add_argument(
+        "--email",
+        default=None,
+        help="Email address (optional)",
+    )
+    add_member_parser.add_argument(
+        "--display-name",
+        default=None,
+        help="Display name (optional)",
+    )
+    add_member_parser.add_argument(
+        "--date-joined",
+        required=True,
+        type=date.fromisoformat,
+        metavar="YYYY-MM-DD",
+        help="Date joined in ISO format",
+    )
+    add_member_parser.add_argument(
+        "--guest",
+        action="store_true",
+        help="Mark as guest",
+    )
+    add_member_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Dry run without writing to file",
+    )
+
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
 
@@ -158,6 +208,24 @@ def main():
             markdown=args.markdown,
             attendance=args.attendance,
         )
+    elif args.command == "add-member":
+        try:
+            dm = get_data_manager()
+            members_path = Path(dm.get_period_path(args.period_folder)) / "members.csv"
+            report = add_member_to_file(
+                members_path,
+                name=args.name,
+                role=args.role,
+                email=args.email,
+                display_name=args.display_name,
+                date_joined=args.date_joined,
+                guest=args.guest,
+                dry_run=args.dry_run,
+            )
+            print(report)
+        except (FileNotFoundError, ValueError) as exc:
+            logging.error(str(exc))
+            sys.exit(1)
     else:
         parser.print_help()
 
