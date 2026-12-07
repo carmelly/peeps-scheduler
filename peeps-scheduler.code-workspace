@@ -1,6 +1,6 @@
 {
   "folders": [
-    { "name": "main", "path": "." },
-    { "name": "refactor-io-adapters", "path": "worktrees/refactor-io-adapters" }
+    { "name": "peeps-scheduler", "path": "." },
+    { "name": "peeps-config", "path": "../peeps-config" }
   ]
 }

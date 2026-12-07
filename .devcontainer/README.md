@@ -53,16 +53,17 @@ from the lock file.
 This is also why the CLI works without `PYTHONPATH=src` set: the editable
 install puts `peeps_scheduler` on the interpreter's import path directly.
 
-## VS Code Server pre-bake
+## VS Code Server
 
-The `Dockerfile` pre-installs a specific VS Code Server build
-(`VSCODE_COMMIT`) plus extensions (Python, Pylance, ruff, prettier,
-markdownlint, json-compact-prettier), for a fast "Attach to Running
-Container". This commit must match the host's own VS Code build (`code
---version`, second line). A mismatch is not a failure: VS Code falls back to
-downloading a fresh matching server on its own. Attach is just slower until
-`VSCODE_COMMIT` is bumped and the sandbox is rebuilt (`agent-sandbox rebuild
-peeps-scheduler`).
+The server is not in the image. VS Code installs a build that matches the
+host client into the `peeps-scheduler-vscode-server` volume on the first
+attach, so the first attach after a client update is slow once.
+
+After a VS Code update, restart the sandbox before you attach
+(`agent-sandbox restart peeps-scheduler`). The old server keeps running
+in the container, and the Dev Containers extension fails to stop it under
+rootless Podman, so the attach hangs and ends with "Cannot resolve
+authority".
 
 ## Attaching from VS Code
 
