@@ -15,8 +15,10 @@ from pathlib import Path
 import pytest
 import peeps_scheduler.constants as constants
 from peeps_scheduler.models import EventSequence, PartnershipRequest, Role, SwitchPreference
+from peeps_scheduler.period_io import FilePeriodSaver
 from peeps_scheduler.scheduler import Scheduler
 from peeps_scheduler.validation.period import PeriodData, load_and_validate_period
+from tests.fakes import RecordingPeriodSaver
 
 
 def create_scheduler(**kwargs):
@@ -32,7 +34,12 @@ def create_scheduler(**kwargs):
             topics=[],
         ),
     )
-    defaults = {"data_folder": "test", "max_events": 3, "period_data": period_data}
+    defaults = {
+        "period": "test",
+        "saver": RecordingPeriodSaver(),
+        "max_events": 3,
+        "period_data": period_data,
+    }
     defaults.update(kwargs)
     return Scheduler(**defaults)
 
@@ -51,31 +58,73 @@ class TestSchedulerInitialization:
                 partnership_requests=[],
                 topics=[],
             ),
-            data_folder="test_data",
+            period="test_data",
+            saver=RecordingPeriodSaver(),
             max_events=5,
         )
 
-        assert scheduler.data_folder == "test_data"
+        assert scheduler.period == "test_data"
         assert scheduler.max_events == 5
         assert scheduler.target_max is None  # Should start as None
 
-    def test_scheduler_sets_output_paths_correctly(self):
-        """Test that Scheduler sets correct result paths based on data folder."""
-        scheduler = Scheduler(
-            period_data=PeriodData(
-                peeps=[],
-                events=[],
-                cancelled_events=[],
-                cancelled_member_availability=[],
-                partnership_requests=[],
-                topics=[],
-            ),
-            data_folder="my_folder",
-            max_events=3,
+    # Replaces the check of the results.json path: the saver now owns where results go.
+    def test_scheduler_creates_no_folder(self, tmp_path, monkeypatch):
+        """Constructing a Scheduler touches no file system path."""
+        monkeypatch.chdir(tmp_path)
+
+        create_scheduler(period="2026-06")
+
+        assert list(tmp_path.iterdir()) == []
+
+
+class TestSchedulerSavesThroughSaver:
+    """The Scheduler hands its outputs to its saver."""
+
+    def test_run_saves_chosen_sequence(self, peep_factory, event_factory):
+        event = event_factory(id=0, duration_minutes=90)
+        peeps = [
+            peep_factory(id=i, role=role, availability=[event], index=i)
+            for i, role in enumerate([Role.LEADER] * 4 + [Role.FOLLOWER] * 4, start=1)
+        ]
+        saver = RecordingPeriodSaver()
+        scheduler = create_scheduler(
+            period="2026-06",
+            saver=saver,
+            interactive=False,
+            period_data=PeriodData(peeps=peeps, events=[event]),
         )
 
-        # The paths use the new data manager format
-        assert scheduler.result_json.endswith("my_folder/results.json")
+        sequence = scheduler.run()
+
+        assert saver.calls == [("save_results", "2026-06", sequence)]
+        assert [event.id for event in sequence.valid_events] == [0]
+
+    def test_run_saves_nothing_when_no_event_fills(self, peep_factory, event_factory):
+        event = event_factory(id=0, duration_minutes=90)
+        peeps = [peep_factory(id=1, availability=[event])]
+        saver = RecordingPeriodSaver()
+        scheduler = create_scheduler(
+            saver=saver, interactive=False, period_data=PeriodData(peeps=peeps, events=[event])
+        )
+
+        assert scheduler.run() is None
+        assert saver.calls == []
+
+    def test_apply_results_saves_updated_members(self, peep_factory, event_factory):
+        peeps = [peep_factory(id=1, priority=2), peep_factory(id=2, priority=3)]
+        event = event_factory(id=0)
+        event.add_attendee(peeps[0], Role.LEADER)
+        saver = RecordingPeriodSaver()
+        scheduler = create_scheduler(
+            period="2026-06",
+            saver=saver,
+            period_data=PeriodData(peeps=peeps, events=[], attendance_events=[event]),
+        )
+
+        updated = scheduler.apply_results()
+
+        assert saver.calls == [("save_updated_members", "2026-06", updated)]
+        assert [(peep.id, peep.priority) for peep in updated] == [(2, 4), (1, 0)]
 
 
 class TestSchedulerEventSanitization:
@@ -287,7 +336,8 @@ def _apply_results(temp_files):
     )
     scheduler = Scheduler(
         period_data=period_data,
-        data_folder=str(temp_files["temp_dir"]),
+        period=temp_files["temp_dir"].name,
+        saver=FilePeriodSaver(temp_files["temp_dir"].parent),
         max_events=0,
     )
     return scheduler.apply_results()

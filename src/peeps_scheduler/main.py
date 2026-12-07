@@ -8,39 +8,40 @@ import argcomplete
 from peeps_scheduler import constants, utils
 from peeps_scheduler.data_manager import get_data_manager
 from peeps_scheduler.members import add_member_to_file
+from peeps_scheduler.period_io import FilePeriodLoader, FilePeriodSaver, PeriodLoader, PeriodSaver
 from peeps_scheduler.scheduler import Scheduler
-from peeps_scheduler.validation import FileValidationError, load_and_validate_period
+from peeps_scheduler.validation import FileValidationError, PeriodData
 
 
-def apply_results(period_folder):
-    dm = get_data_manager()
-    period_path = Path(dm.get_period_path(period_folder))
-
-    folder_name = period_path.name
+def _load_or_exit(loader: PeriodLoader, period: str, **requirements) -> PeriodData:
     try:
-        year = int(folder_name[:4])
-    except (ValueError, TypeError) as exc:
-        raise ValueError(
-            f"cannot infer year from period folder '{folder_name}' (expected YYYY prefix)"
-        ) from exc
-
-    try:
-        apply_results_data = load_and_validate_period(
-            str(period_path),
-            year,
-            allow_missing_responses=True,
-            require_attendance=True,
-        )
+        return loader.load(period, **requirements)
     except (FileValidationError, FileNotFoundError) as exc:
         logging.error(str(exc))
         sys.exit(1)
 
+
+def run_schedule(period: str, loader: PeriodLoader, saver: PeriodSaver, max_events: int):
+    period_data = _load_or_exit(loader, period)
     scheduler = Scheduler(
-        period_data=apply_results_data,
-        data_folder=period_folder,
+        period_data=period_data,
+        period=period,
+        saver=saver,
+        max_events=max_events,
     )
+    return scheduler.run()
+
+
+def apply_results(period: str, loader: PeriodLoader, saver: PeriodSaver):
+    period_data = _load_or_exit(loader, period, require_responses=False, require_attendance=True)
+    scheduler = Scheduler(period_data=period_data, period=period, saver=saver)
     scheduler.apply_results()
     return True
+
+
+def _file_store() -> tuple[FilePeriodLoader, FilePeriodSaver]:
+    root = get_data_manager().get_original_data_path()
+    return FilePeriodLoader(root), FilePeriodSaver(root)
 
 
 def main():
@@ -173,30 +174,9 @@ def main():
 
     # Routing logic
     if args.command == "run":
-        dm = get_data_manager()
-        period_path = Path(dm.get_period_path(args.data_folder))
-        folder_name = period_path.name
-        try:
-            year = int(folder_name[:4])
-        except (ValueError, TypeError) as exc:
-            raise ValueError(
-                f"cannot infer year from data folder '{folder_name}' (expected YYYY prefix)"
-            ) from exc
-
-        try:
-            period_data = load_and_validate_period(str(period_path), year)
-        except (FileValidationError, FileNotFoundError) as exc:
-            logging.error(str(exc))
-            sys.exit(1)
-
-        scheduler = Scheduler(
-            period_data=period_data,
-            data_folder=args.data_folder,
-            max_events=args.max_events,
-        )
-        scheduler.run()
+        run_schedule(args.data_folder, *_file_store(), max_events=args.max_events)
     elif args.command == "apply-results":
-        apply_results(args.period_folder)
+        apply_results(args.period_folder, *_file_store())
     elif args.command == "availability-report":
         from peeps_scheduler.availability_report import run_availability_report
 

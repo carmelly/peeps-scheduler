@@ -2,9 +2,9 @@ import copy
 import logging
 import time
 import peeps_scheduler.constants as constants
-from peeps_scheduler import file_io, utils
-from peeps_scheduler.data_manager import get_data_manager
+from peeps_scheduler import utils
 from peeps_scheduler.models import EventSequence, Peep, Role, SwitchPreference
+from peeps_scheduler.period_io import PeriodSaver
 from peeps_scheduler.topic_assignment import assign_topics_to_events
 from peeps_scheduler.validation.period import PeriodData
 
@@ -13,24 +13,21 @@ class Scheduler:
     def __init__(
         self,
         period_data: PeriodData,
-        data_folder,
+        period: str,
+        saver: PeriodSaver,
         max_events: int = constants.DEFAULT_MAX_EVENTS,
         interactive=True,
         sequence_choice=0,
     ):
         self.period_data = period_data
-        self.data_folder = data_folder
+        self.period = period
+        self.saver = saver
         self.max_events = max_events
         self.interactive = interactive
         self.sequence_choice = (
             sequence_choice  # Which tied sequence to auto-select in non-interactive mode
         )
-        self.data_manager = get_data_manager()
         self.partnership_requests = period_data.partnership_requests
-
-        # Ensure period directory exists
-        self.period_path = self.data_manager.ensure_period_exists(data_folder)
-        self.result_json = (self.period_path / "results.json").as_posix()
         self.target_max = None  # max per role used for each run
 
     def sanitize_events(self, events, peeps):
@@ -284,22 +281,8 @@ class Scheduler:
         # Delegate to the topic assignment module, which scores votes and avoids overlap.
         assign_topics_to_events(sequence, topics)
 
-    def _save_sequence(
-        self,
-        sequence: EventSequence,
-    ) -> None:
-        data = sequence.to_dict()
-        topic_assignments = {
-            event.id: event.topic for event in sequence.valid_events if event.topic is not None
-        }
-        if topic_assignments:
-            data["topic_assignments"] = topic_assignments
-
-        file_io.save_json(data, str(self.result_json))
-        logging.info(f"Saved event sequence to {self.result_json}")
-
     def apply_results(self):
-        """Apply attendance results to peeps, save members_updated.csv, and return updated roster."""
+        """Apply attendance results to peeps, save the updated members, and return them."""
         fresh_peeps = self.period_data.peeps
         events = self.period_data.attendance_events
 
@@ -317,15 +300,8 @@ class Scheduler:
                 "No responses loaded; priority will not be updated for non-attendees who responded"
             )
 
-        attendance_file = self.period_path / "actual_attendance.json"
-        members_file = self.period_path / "members.csv"
-        output_file = self.period_path / "members_updated.csv"
-        logging.info(f"Applying {attendance_file} to update {members_file}")
-        if has_responses:
-            logging.info(f"Using responses file: {self.period_path / 'responses.csv'}")
-
-        file_io.save_peeps_csv(sequence.peeps, output_file)
-        logging.info("Updated members.csv ready for Google Sheets upload.")
+        logging.info(f"Applying attendance of period {self.period} to its members")
+        self.saver.save_updated_members(self.period, sequence.peeps)
         return sequence.peeps
 
     def _select_best_sequence(self, best_sequences):
@@ -438,7 +414,7 @@ class Scheduler:
 
         if self.period_data.topics:
             self._assign_topics(best_sequence)
-        self._save_sequence(best_sequence)
+        self.saver.save_results(self.period, best_sequence)
         logging.debug("Final Peeps:")
         logging.debug(Peep.peeps_str(best_sequence.peeps))
         return best_sequence

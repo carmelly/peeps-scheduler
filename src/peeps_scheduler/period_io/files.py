@@ -86,6 +86,7 @@ class FilePeriodSaver:
 
     def save_updated_members(self, period: str, peeps: list[Peep]) -> None:
         file_io.save_peeps_csv(peeps, self._period_path(period) / "members_updated.csv")
+        logging.info("Updated members.csv ready for Google Sheets upload.")
 
     def save_period(self, period: str, data: PeriodData) -> None:
         """Write every file of the period, and results.json when it has results.
