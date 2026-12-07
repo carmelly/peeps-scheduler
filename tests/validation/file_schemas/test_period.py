@@ -639,9 +639,7 @@ class TestValidateResponseMembers:
         responses = [
             ResponseCsvRowSchema.model_validate(response_data(), context={"ctx": ctx}),
             ResponseCsvRowSchema.model_validate(
-                response_data(
-                    {"Email Address": "gamma@test.com", "Name": "Inactive Gamma"}
-                ),
+                response_data({"Email Address": "gamma@test.com", "Name": "Inactive Gamma"}),
                 context={"ctx": ctx},
             ),
         ]

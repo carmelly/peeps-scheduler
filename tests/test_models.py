@@ -7,12 +7,12 @@ class TestRoleHandling:
     """Test role string/enum conversion."""
 
     @pytest.mark.parametrize(
-    "role,expected",
-    [
-        (Role.LEADER, Role.FOLLOWER),
-        (Role.FOLLOWER, Role.LEADER),
-    ],
-)
+        "role,expected",
+        [
+            (Role.LEADER, Role.FOLLOWER),
+            (Role.FOLLOWER, Role.LEADER),
+        ],
+    )
     def test_role_opposite(self, role, expected):
         """Test that role opposite() method works correctly."""
-        assert role.opposite() == expected  
+        assert role.opposite() == expected

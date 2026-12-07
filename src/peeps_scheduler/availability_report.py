@@ -28,9 +28,7 @@ def parse_availability(period_schema: PeriodFileSchema):
     member_by_email = {
         normalize_email_for_match(row.email_address): row for row in members if row.email_address
     }
-    event_name_by_start = {
-        event.start: event.raw for event in period_schema.responses.events
-    }
+    event_name_by_start = {event.start: event.raw for event in period_schema.responses.events}
     event_id_by_start = {
         event.start: event.start.strftime(DATE_FORMAT) for event in period_schema.responses.events
     }

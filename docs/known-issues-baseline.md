@@ -423,9 +423,14 @@ def from_string(cls, value):
     value = value.strip()
     if value == "I only want to be scheduled in my primary role":
         return cls.PRIMARY_ONLY
-    elif value == "I'm happy to dance my secondary role if it lets me attend when my primary is full":
+    elif (
+        value == "I'm happy to dance my secondary role if it lets me attend when my primary is full"
+    ):
         return cls.SWITCH_IF_PRIMARY_FULL
-    elif value == "I'm willing to dance my secondary role only if it's needed to enable filling a session":
+    elif (
+        value
+        == "I'm willing to dance my secondary role only if it's needed to enable filling a session"
+    ):
         return cls.SWITCH_IF_NEEDED
     else:
         raise ValueError(f"Unknown role: {value}")

@@ -117,4 +117,3 @@ def results_data(overrides: dict | None = None) -> dict:
         "system_weight": 10,
     }
     return {**defaults, **(overrides or {})}
-

@@ -46,11 +46,7 @@ class TestResponseCsvRowSchema:
 
     def test_deep_dive_topics_parses_list(self, ctx):
         row = response_data(
-            {
-                "Deep Dive Topics": (
-                    "Balance for Spins and Turns, Angles for Shaping & Slotting"
-                )
-            }
+            {"Deep Dive Topics": ("Balance for Spins and Turns, Angles for Shaping & Slotting")}
         )
         schema = ResponseCsvRowSchema.model_validate(row, context={"ctx": ctx})
         assert schema.deep_dive_topics == [
@@ -336,14 +332,10 @@ class TestResponsesCsvFileSchema:
         """Test event_rows used for events when they exist (availability not used)."""
         schema = ResponsesCsvFileSchema.model_validate(
             {
-                "responses": [
-                    response_data({"Availability": "Saturday January 4 - 1pm"})
-                ],
+                "responses": [response_data({"Availability": "Saturday January 4 - 1pm"})],
                 "event_rows": [
                     event_row_data({"Name": "Saturday January 4 - 1pm", "Event Duration": "120"}),
-                    event_row_data(
-                        {"Name": "Friday January 10 - 6:30pm", "Event Duration": "90"}
-                    ),
+                    event_row_data({"Name": "Friday January 10 - 6:30pm", "Event Duration": "90"}),
                 ],
             },
             context={"ctx": ctx},

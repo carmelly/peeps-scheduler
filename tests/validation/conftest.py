@@ -4,7 +4,7 @@ from peeps_scheduler.validation.fields import ValidationContext
 
 
 @pytest.fixture
-def ctx(): 
+def ctx():
     return ValidationContext(year=2020, tz=ZoneInfo("America/Los_Angeles"))
 
 

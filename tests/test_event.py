@@ -494,6 +494,7 @@ class TestEventConfiguration:
 
         assert event.price_per_person == 43.0  # $260 / 6 people = $43.33, rounded to $43
 
+
 class TestEventDataConversion:
     """Test event data conversion and serialization."""
 

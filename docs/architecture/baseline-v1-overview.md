@@ -467,7 +467,7 @@ Defines event duration tiers:
 {
     60: {"price": 120, "min_role": 2, "max_role": 3, "allow_downgrade": False},
     90: {"price": 195, "min_role": 4, "max_role": 5, "allow_downgrade": True},
-   120: {"price": 260, "min_role": 6, "max_role": 7, "allow_downgrade": True}
+    120: {"price": 260, "min_role": 6, "max_role": 7, "allow_downgrade": True},
 }
 ```
 
@@ -840,9 +840,7 @@ count_per_role = len(self.leaders)  # Equal to len(followers) after balance
 # Search CLASS_CONFIG for valid downgrade
 for duration in sorted(CLASS_CONFIG.keys()):
     config = CLASS_CONFIG[duration]
-    if (config["allow_downgrade"] and
-        config["min_role"] <= count_per_role <= config["max_role"]):
-
+    if config["allow_downgrade"] and config["min_role"] <= count_per_role <= config["max_role"]:
         self.duration_minutes = duration
         return True  # Downgrade successful
 
@@ -890,8 +888,10 @@ if event.num_attendees(primary_role) < effective_max_role:
     event.add_attendee(peep, primary_role)
 
 # Try secondary if allowed and primary is full
-elif (peep.switch_pref == SWITCH_IF_PRIMARY_FULL and
-      event.num_attendees(secondary_role) < effective_max_role):
+elif (
+    peep.switch_pref == SWITCH_IF_PRIMARY_FULL
+    and event.num_attendees(secondary_role) < effective_max_role
+):
     event.add_attendee(peep, secondary_role)
 
 # Otherwise, add as alternate in primary role

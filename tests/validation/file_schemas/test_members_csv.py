@@ -158,12 +158,14 @@ class TestMembersCsvFileSchema:
         with pytest.raises(ValidationError) as e:
             MembersCsvFileSchema.model_validate(
                 [
-                    member_data({
-                        "id": "1",
-                        "Index": "0",
-                        "Active": "TRUE",
-                        "Email Address": "",
-                    }),
+                    member_data(
+                        {
+                            "id": "1",
+                            "Index": "0",
+                            "Active": "TRUE",
+                            "Email Address": "",
+                        }
+                    ),
                 ],
                 context={"ctx": ctx},
             )
@@ -173,12 +175,14 @@ class TestMembersCsvFileSchema:
         """Edge case: Inactive member without email should pass validation."""
         schema = MembersCsvFileSchema.model_validate(
             [
-                member_data({
-                    "id": "1",
-                    "Index": "0",
-                    "Active": "FALSE",
-                    "Email Address": "",
-                }),
+                member_data(
+                    {
+                        "id": "1",
+                        "Index": "0",
+                        "Active": "FALSE",
+                        "Email Address": "",
+                    }
+                ),
             ],
             context={"ctx": ctx},
         )

@@ -140,9 +140,7 @@ def validate_response_members(
     responses: list[ResponseCsvRowSchema],
 ) -> None:
     """Ensure responses reference active members in the roster."""
-    member_by_email = {
-        normalize_email_for_match(row.email_address): row for row in member_rows
-    }
+    member_by_email = {normalize_email_for_match(row.email_address): row for row in member_rows}
     missing_emails: list[str] = []
     inactive_names: list[str] = []
 

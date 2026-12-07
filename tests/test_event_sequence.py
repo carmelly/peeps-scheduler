@@ -501,7 +501,9 @@ class TestEventSequenceDataConversion:
         event.add_attendee(scheduled, Role.LEADER)
         scheduled.num_events = 1
 
-        sequence = EventSequence([event], [scheduled, unscheduled, no_availability, did_not_respond])
+        sequence = EventSequence(
+            [event], [scheduled, unscheduled, no_availability, did_not_respond]
+        )
         sequence.valid_events = [event]
 
         data = sequence.to_dict()

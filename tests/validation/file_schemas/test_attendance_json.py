@@ -59,9 +59,7 @@ class TestAttendanceEventJsonSchema:
 @pytest.mark.unit
 class TestActualAttendanceJsonSchema:
     def test_valid_defaults(self, ctx):
-        schema = ActualAttendanceJsonSchema.model_validate(
-            attendance_data(), context={"ctx": ctx}
-        )
+        schema = ActualAttendanceJsonSchema.model_validate(attendance_data(), context={"ctx": ctx})
 
         assert isinstance(schema.valid_events, list)
         assert len(schema.valid_events) == 1
@@ -71,12 +69,8 @@ class TestActualAttendanceJsonSchema:
         data = attendance_data(
             {
                 "valid_events": [
-                    attendance_event_data(
-                        {"id": 1, "date": "2020-01-04 13:00"}
-                    ),
-                    attendance_event_data(
-                        {"id": 2, "date": "2020-01-04 13:00"}
-                    ),
+                    attendance_event_data({"id": 1, "date": "2020-01-04 13:00"}),
+                    attendance_event_data({"id": 2, "date": "2020-01-04 13:00"}),
                 ]
             }
         )
@@ -90,12 +84,8 @@ class TestActualAttendanceJsonSchema:
         data = attendance_data(
             {
                 "valid_events": [
-                    attendance_event_data(
-                        {"id": 1, "date": "2020-01-04 13:00"}
-                    ),
-                    attendance_event_data(
-                        {"id": 1, "date": "2020-01-11 13:00"}
-                    ),
+                    attendance_event_data({"id": 1, "date": "2020-01-04 13:00"}),
+                    attendance_event_data({"id": 1, "date": "2020-01-11 13:00"}),
                 ]
             }
         )

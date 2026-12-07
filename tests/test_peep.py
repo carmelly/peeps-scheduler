@@ -40,9 +40,7 @@ class TestPeepConstraints:
 
     def test_cannot_attend_when_over_event_limit(self):
         """Test that peep cannot attend when at event limit."""
-        availability = [
-            Event(id=1, date=datetime.datetime(2025, 1, 10, 10), duration_minutes=120)
-        ]
+        availability = [Event(id=1, date=datetime.datetime(2025, 1, 10, 10), duration_minutes=120)]
         peep = Peep(id=1, role=Role.LEADER, availability=availability, event_limit=1)
         peep.num_events = 1  # Already at limit
         event = Event(id=1, date=datetime.datetime(2025, 1, 10, 10), duration_minutes=120)
@@ -51,9 +49,7 @@ class TestPeepConstraints:
 
     def test_can_attend_when_under_event_limit(self):
         """Test that peep can attend when under event limit."""
-        availability = [
-            Event(id=1, date=datetime.datetime(2025, 1, 10, 10), duration_minutes=120)
-        ]
+        availability = [Event(id=1, date=datetime.datetime(2025, 1, 10, 10), duration_minutes=120)]
         peep = Peep(id=1, role=Role.LEADER, availability=availability, event_limit=2)
         peep.num_events = 1  # Under limit
         event = Event(id=1, date=datetime.datetime(2025, 1, 10, 10), duration_minutes=120)
@@ -62,9 +58,7 @@ class TestPeepConstraints:
 
     def test_cannot_attend_within_interval_days(self):
         """Test that peep cannot attend event within minimum interval."""
-        availability = [
-            Event(id=1, date=datetime.datetime(2025, 1, 10, 18), duration_minutes=120)
-        ]
+        availability = [Event(id=1, date=datetime.datetime(2025, 1, 10, 18), duration_minutes=120)]
         peep = Peep(
             id=1, role=Role.LEADER, availability=availability, event_limit=2, min_interval_days=3
         )
@@ -78,9 +72,7 @@ class TestPeepConstraints:
 
     def test_can_attend_exactly_at_interval_days(self):
         """Test that peep can attend event exactly at minimum interval."""
-        availability = [
-            Event(id=1, date=datetime.datetime(2025, 1, 10, 18), duration_minutes=120)
-        ]
+        availability = [Event(id=1, date=datetime.datetime(2025, 1, 10, 18), duration_minutes=120)]
         peep = Peep(
             id=1, role=Role.LEADER, availability=availability, event_limit=2, min_interval_days=3
         )
@@ -94,9 +86,7 @@ class TestPeepConstraints:
 
     def test_can_attend_with_zero_interval_days(self):
         """Test that peep with zero interval can attend multiple events same day."""
-        availability = [
-            Event(id=1, date=datetime.datetime(2025, 1, 10, 14), duration_minutes=120)
-        ]
+        availability = [Event(id=1, date=datetime.datetime(2025, 1, 10, 14), duration_minutes=120)]
         peep = Peep(
             id=1, role=Role.LEADER, availability=availability, event_limit=2, min_interval_days=0
         )
@@ -110,9 +100,7 @@ class TestPeepConstraints:
 
     def test_interval_calculation_works_both_directions(self):
         """Test that interval checking works for events before or after previous events."""
-        availability = [
-            Event(id=1, date=datetime.datetime(2025, 1, 10, 18), duration_minutes=120)
-        ]
+        availability = [Event(id=1, date=datetime.datetime(2025, 1, 10, 18), duration_minutes=120)]
         peep = Peep(
             id=1, role=Role.LEADER, availability=availability, event_limit=2, min_interval_days=2
         )

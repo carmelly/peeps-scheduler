@@ -397,7 +397,9 @@ class Event:
         max_role_cap = effective_max_role if effective_max_role is not None else self.max_role
 
         while len(self._leaders) != len(self._followers):
-            larger_role = Role.LEADER if len(self._leaders) > len(self._followers) else Role.FOLLOWER
+            larger_role = (
+                Role.LEADER if len(self._leaders) > len(self._followers) else Role.FOLLOWER
+            )
             smaller_role = larger_role.opposite()
             larger_list = self._leaders if larger_role == Role.LEADER else self._followers
 
@@ -765,7 +767,7 @@ class EventSequence:
         return ", ".join(str(event.id) for event in self.events)
 
     def __str__(self):
-        sorted_events: list[Event] = sorted(self.valid_events, key=lambda e: (e.id))
+        sorted_events: list[Event] = sorted(self.valid_events, key=lambda e: e.id)
         result = (
             f"EventSequence: "
             f"valid events: {{ {', '.join(str(event.id) for event in sorted_events)} }}, "
