@@ -173,6 +173,45 @@ class TestFilePeriodSaverPeriod:
         assert [event.id for event in reloaded.events] == [0, 1, 2, 3]
         assert period_snapshot(reloaded) == period_snapshot(original)
 
+    def test_save_period_over_the_same_period_succeeds(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        saver = FilePeriodSaver(tmp_path / "target")
+
+        saver.save_period("2026-06", original)
+        saver.save_period("2026-06", original)
+        reloaded = FilePeriodLoader(tmp_path / "target").load("2026-06")
+
+        assert period_snapshot(reloaded) == period_snapshot(original)
+
+    def test_save_period_refuses_to_leave_stale_files(self, period_root, tmp_path):
+        target = tmp_path / "target"
+        fuller = FilePeriodLoader(period_root).load("2026-06")
+        FilePeriodSaver(target).save_period("2026-06", fuller)
+        before = {path.name: path.read_bytes() for path in (target / "2026-06").iterdir()}
+        sparser = FilePeriodLoader(period_root).load("2026-06")
+        for peep in sparser.peeps:
+            peep.topic_votes = []
+        sparser = replace(
+            sparser,
+            results_events=[],
+            attendance_events=[],
+            cancelled_events=[],
+            cancelled_member_availability=[],
+            partnership_requests=[],
+            topics=[],
+        )
+
+        with pytest.raises(FileExistsError) as exc_info:
+            FilePeriodSaver(target).save_period("2026-06", sparser)
+
+        message = str(exc_info.value)
+        for name in ("period_config.json", "results.json", "actual_attendance.json"):
+            assert name in message
+        after = {path.name: path.read_bytes() for path in (target / "2026-06").iterdir()}
+        assert after == before
+        reloaded = FilePeriodLoader(target).load("2026-06")
+        assert period_snapshot(reloaded) == period_snapshot(fuller)
+
     def test_file_store_pairs_with_another_store(self, period_root, tmp_path):
         memory = InMemoryPeriodStore()
         target = tmp_path / "target"

@@ -93,24 +93,45 @@ class FilePeriodSaver:
 
         Writes the responses with event rows, so each event keeps its id and an
         event that no member chose stays in the period.
+
+        Raises FileExistsError, and writes nothing, when the folder holds an optional
+        file that this data has no content for: a reload would return that old content.
         """
+        config = _period_config(data)
+        optional_files = {
+            "period_config.json": config or None,
+            "actual_attendance.json": (
+                {"valid_events": [_roster_event(e) for e in data.attendance_events]}
+                if data.attendance_events
+                else None
+            ),
+            "results.json": (
+                {
+                    "valid_events": [
+                        _roster_event(e, with_alternates=True) for e in data.results_events
+                    ]
+                }
+                if data.results_events
+                else None
+            ),
+        }
+        stale = [
+            name
+            for name, content in optional_files.items()
+            if content is None and (self.root / period / name).exists()
+        ]
+        if stale:
+            raise FileExistsError(
+                f"cannot save period '{period}': {self.root / period} holds "
+                f"{', '.join(stale)}, which this period has no content for"
+            )
+
         period_path = self._period_path(period)
         file_io.save_peeps_csv(data.peeps, period_path / "members.csv")
         _save_responses_csv(data, period_path / "responses.csv")
-
-        config = _period_config(data)
-        if config:
-            file_io.save_json(config, period_path / "period_config.json")
-        if data.attendance_events:
-            attendance = {"valid_events": [_roster_event(e) for e in data.attendance_events]}
-            file_io.save_json(attendance, period_path / "actual_attendance.json")
-        if data.results_events:
-            results = {
-                "valid_events": [
-                    _roster_event(e, with_alternates=True) for e in data.results_events
-                ]
-            }
-            file_io.save_json(results, period_path / "results.json")
+        for name, content in optional_files.items():
+            if content is not None:
+                file_io.save_json(content, period_path / name)
 
 
 def _event_name(event: Event) -> str:
