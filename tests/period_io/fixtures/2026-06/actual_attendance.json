@@ -1,0 +1,15 @@
+{
+    "valid_events": [
+        {
+            "id": 0,
+            "date": "2026-06-06 16:00",
+            "duration_minutes": 90,
+            "attendees": [
+                {"id": 1, "name": "Alice", "role": "leader"},
+                {"id": 3, "name": "Cara", "role": "follower"},
+                {"id": 2, "name": "Bob", "role": "follower"}
+            ],
+            "topic": "Spins"
+        }
+    ]
+}

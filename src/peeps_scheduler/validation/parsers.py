@@ -4,6 +4,17 @@ from datetime import datetime
 from peeps_scheduler.constants import DATE_FORMAT
 from peeps_scheduler.models import Role, SwitchPreference
 
+# The answers of the form's Secondary Role question.
+SWITCH_PREFERENCE_TEXT = {
+    SwitchPreference.PRIMARY_ONLY: "I only want to be scheduled in my primary role",
+    SwitchPreference.SWITCH_IF_PRIMARY_FULL: (
+        "I'm happy to dance my secondary role if it lets me attend when my primary is full"
+    ),
+    SwitchPreference.SWITCH_IF_NEEDED: (
+        "I'm willing to dance my secondary role only if it's needed to enable filling a session"
+    ),
+}
+
 
 @dataclass(frozen=True)
 class EventSpec:
@@ -136,17 +147,7 @@ def parse_switch_preference(value: str) -> SwitchPreference:
     """
     stripped = value.strip()
 
-    if stripped == "I only want to be scheduled in my primary role":
-        return SwitchPreference.PRIMARY_ONLY
-    elif (
-        stripped
-        == "I'm happy to dance my secondary role if it lets me attend when my primary is full"
-    ):
-        return SwitchPreference.SWITCH_IF_PRIMARY_FULL
-    elif (
-        stripped
-        == "I'm willing to dance my secondary role only if it's needed to enable filling a session"
-    ):
-        return SwitchPreference.SWITCH_IF_NEEDED
-    else:
-        raise ValueError(f"Invalid switch preference: {value}")
+    for preference, text in SWITCH_PREFERENCE_TEXT.items():
+        if stripped == text:
+            return preference
+    raise ValueError(f"Invalid switch preference: {value}")

@@ -1,0 +1,8 @@
+Timestamp,Email Address,Name,Primary Role,Secondary Role,Max Sessions,Min Interval Days,Availability,Deep Dive Topics,Questions or Comments
+05/20/2026 10:00:00,alice@test.com,Alice Alpha,Leader,I'm happy to dance my secondary role if it lets me attend when my primary is full,2,7,"Saturday June 6th - 4pm to 5:30pm, Saturday June 13th - 4pm to 6pm, Friday June 12th - 5pm to 6:30pm","Spins, Musicality (timing, phrasing)",See you there
+05/20/2026 11:00:00,bob@test.com,Bob Beta,Follower,I only want to be scheduled in my primary role,1,0,"Saturday June 6th - 4pm to 5:30pm, Saturday June 20th - 4pm to 5:30pm",Spins,
+05/21/2026 09:30:00,cara@test.com,Cara Gamma,Follower,I'm willing to dance my secondary role only if it's needed to enable filling a session,2,0,"Saturday June 6th - 4pm to 5:30pm, Saturday June 13th - 4pm to 6pm",,
+05/21/2026 12:00:00,dandelta@gmail.com,Dan Delta,Follower,,3,0,"Saturday June 13th - 4pm to 6pm, Saturday June 20th - 4pm to 5:30pm",,
+05/22/2026 08:00:00,eve@test.com,Eve Epsilon,Follower,I only want to be scheduled in my primary role,2,0,,,
+05/22/2026 09:00:00,finn@test.com,Finn Zeta,Leader,I only want to be scheduled in my primary role,1,0,Saturday June 20th - 4pm to 5:30pm,,
+05/23/2026 09:00:00,finn@test.com,Finn Zeta,Leader,I only want to be scheduled in my primary role,2,3,"Saturday June 13th - 4pm to 6pm, Saturday June 20th - 4pm to 5:30pm",Musicality,Changed my mind

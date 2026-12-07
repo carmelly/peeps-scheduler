@@ -1,0 +1,35 @@
+{
+    "valid_events": [
+        {
+            "id": 0,
+            "date": "2026-06-06 16:00",
+            "duration_minutes": 90,
+            "attendees": [
+                {"id": 1, "name": "Alice", "role": "leader"},
+                {"id": 2, "name": "Bob", "role": "follower"}
+            ],
+            "alternates": [
+                {"id": 3, "name": "Cara", "role": "follower"}
+            ],
+            "leaders_string": "Leaders(1): Alice",
+            "followers_string": "Followers(1): Bob [alt: Cara]",
+            "topic": "Spins"
+        },
+        {
+            "id": 2,
+            "date": "2026-06-13 16:00",
+            "duration_minutes": 90,
+            "attendees": [
+                {"id": 6, "name": "Finn", "role": "leader"},
+                {"id": 4, "name": "Dan Delta", "role": "follower"},
+                {"id": 3, "name": "Cara", "role": "leader"}
+            ],
+            "alternates": [
+                {"id": 1, "name": "Alice", "role": "leader"}
+            ]
+        }
+    ],
+    "num_unique_attendees": 5,
+    "priority_fulfilled": 9,
+    "topic_assignments": {"0": "Spins"}
+}

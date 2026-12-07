@@ -1,0 +1,187 @@
+"""Tests for the file implementations of PeriodLoader and PeriodSaver."""
+
+import csv
+import json
+from dataclasses import replace
+import pytest
+from peeps_scheduler.file_io import PEEPS_CSV_FIELDS
+from peeps_scheduler.models import EventSequence, Role
+from peeps_scheduler.period_io import (
+    FilePeriodLoader,
+    FilePeriodSaver,
+    PeriodLoader,
+    PeriodSaver,
+    period_snapshot,
+)
+from peeps_scheduler.validation.period import load_and_validate_period
+from tests.period_io.conftest import PERIOD_SOURCES
+
+
+class InMemoryPeriodStore:
+    """A second, non-file implementation of both protocols."""
+
+    def __init__(self):
+        self.periods = {}
+
+    def load(self, period, *, require_responses=True, require_attendance=False):
+        return self.periods[period]
+
+    def save_period(self, period, data):
+        self.periods[period] = data
+
+    def save_results(self, period, sequence):
+        raise NotImplementedError
+
+    def save_updated_members(self, period, peeps):
+        raise NotImplementedError
+
+
+class TestFilePeriodLoader:
+    def test_loads_the_period_folder(self, period_root):
+        loaded = FilePeriodLoader(period_root).load("2026-06")
+
+        expected = load_and_validate_period(str(period_root / "2026-06"), 2026)
+        assert period_snapshot(loaded) == period_snapshot(expected)
+
+    def test_loads_without_responses_when_not_required(self, period_root):
+        for name in ("responses.csv", "results.json", "period_config.json"):
+            (period_root / "2026-06" / name).unlink()
+
+        loaded = FilePeriodLoader(period_root).load(
+            "2026-06", require_responses=False, require_attendance=True
+        )
+
+        assert [peep.responded for peep in loaded.peeps] == [False] * 8
+        assert [event.id for event in loaded.attendance_events] == [0]
+
+    @pytest.mark.parametrize(
+        "period,removed,kwargs",
+        [
+            ("2026-07", None, {}),
+            ("2026-06", "responses.csv", {}),
+            ("2026-06", "actual_attendance.json", {"require_attendance": True}),
+        ],
+    )
+    def test_raises_file_not_found_for_missing_parts(self, period_root, period, removed, kwargs):
+        if removed:
+            (period_root / period / removed).unlink()
+
+        with pytest.raises(FileNotFoundError):
+            FilePeriodLoader(period_root).load(period, **kwargs)
+
+    def test_rejects_period_name_without_year(self, period_root):
+        (period_root / "spring").mkdir()
+
+        with pytest.raises(ValueError, match="cannot infer year from period 'spring'"):
+            FilePeriodLoader(period_root).load("spring")
+
+
+class TestFilePeriodSaverOutputs:
+    def test_save_results_writes_sequence_with_topic_assignments(
+        self, tmp_path, peep_factory, event_factory
+    ):
+        peep = peep_factory(id=1, display_name="Alice")
+        event = event_factory(id=1, topic="Topic A")
+        event.add_attendee(peep, Role.LEADER)
+        sequence = EventSequence([event], [peep])
+        sequence.valid_events = [event]
+
+        FilePeriodSaver(tmp_path).save_results("2026-06", sequence)
+
+        written = json.loads((tmp_path / "2026-06" / "results.json").read_text(encoding="utf-8"))
+        assert written == {**sequence.to_dict(), "topic_assignments": {"1": "Topic A"}}
+
+    def test_save_results_omits_topic_assignments_without_topics(
+        self, tmp_path, peep_factory, event_factory
+    ):
+        peep = peep_factory(id=1)
+        event = event_factory(id=1)
+        event.add_attendee(peep, Role.LEADER)
+        sequence = EventSequence([event], [peep])
+        sequence.valid_events = [event]
+
+        FilePeriodSaver(tmp_path).save_results("2026-06", sequence)
+
+        written = json.loads((tmp_path / "2026-06" / "results.json").read_text(encoding="utf-8"))
+        assert written == sequence.to_dict()
+
+    def test_save_updated_members_writes_members_csv_format(self, tmp_path, peep_factory):
+        peeps = [
+            peep_factory(id=2, full_name="Bob Beta", display_name="Bob", priority=1, index=0),
+            peep_factory(id=1, full_name="Alice Alpha", display_name="Alice", index=1),
+        ]
+
+        FilePeriodSaver(tmp_path).save_updated_members("2026-06", peeps)
+
+        with (tmp_path / "2026-06" / "members_updated.csv").open(encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        assert reader.fieldnames == PEEPS_CSV_FIELDS
+        assert [(row["id"], row["Name"], row["Priority"], row["Index"]) for row in rows] == [
+            ("2", "Bob Beta", "1", "0"),
+            ("1", "Alice Alpha", "0", "1"),
+        ]
+
+
+class TestFilePeriodSaverPeriod:
+    @pytest.mark.parametrize(
+        "period,expected_files",
+        [
+            ("2025-09", {"members.csv", "responses.csv", "results.json"}),
+            (
+                "2026-06",
+                {
+                    "members.csv",
+                    "responses.csv",
+                    "period_config.json",
+                    "results.json",
+                    "actual_attendance.json",
+                },
+            ),
+        ],
+    )
+    def test_save_period_writes_one_file_per_stored_part(
+        self, period_root, tmp_path, period, expected_files
+    ):
+        data = FilePeriodLoader(period_root).load(period)
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period(period, data)
+
+        assert {path.name for path in (target / period).iterdir()} == expected_files
+
+    @pytest.mark.parametrize("period", sorted(PERIOD_SOURCES))
+    def test_round_trip_keeps_period_data(self, period_root, tmp_path, period):
+        original = FilePeriodLoader(period_root).load(period)
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period(period, original)
+        reloaded = FilePeriodLoader(target).load(period)
+
+        assert period_snapshot(reloaded) == period_snapshot(original)
+
+    def test_round_trip_keeps_an_event_no_response_chose(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        for peep in original.peeps:
+            peep.availability = [event for event in peep.availability if event.id != 1]
+        original = replace(original, cancelled_member_availability=[])
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+        reloaded = FilePeriodLoader(target).load("2026-06")
+
+        assert [event.id for event in reloaded.events] == [0, 1, 2, 3]
+        assert period_snapshot(reloaded) == period_snapshot(original)
+
+    def test_file_store_pairs_with_another_store(self, period_root, tmp_path):
+        memory = InMemoryPeriodStore()
+        target = tmp_path / "target"
+        file_loader: PeriodLoader = FilePeriodLoader(period_root)
+        file_saver: PeriodSaver = FilePeriodSaver(target)
+
+        memory.save_period("2026-06", file_loader.load("2026-06"))
+        file_saver.save_period("2026-06", memory.load("2026-06"))
+
+        reloaded = FilePeriodLoader(target).load("2026-06")
+        original = FilePeriodLoader(period_root).load("2026-06")
+        assert period_snapshot(reloaded) == period_snapshot(original)

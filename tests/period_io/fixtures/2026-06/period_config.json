@@ -1,0 +1,10 @@
+{
+    "cancelled_events": ["Saturday June 20th - 4pm to 5:30pm"],
+    "cancelled_member_availability": [
+        {"member_email": "alice@test.com", "events": ["Friday June 12th - 5pm to 6:30pm"]}
+    ],
+    "partnership_requests": [
+        {"requester_email": "alice@test.com", "target_emails": ["bob@test.com", "cara@test.com"]}
+    ],
+    "topics": ["Spins", "Musicality (timing, phrasing)"]
+}
