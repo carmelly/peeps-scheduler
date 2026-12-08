@@ -1,3 +1,4 @@
+import logging
 import re
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 from peeps_scheduler.validation.fields import EmailAddressStr, EventSpecList
@@ -322,7 +323,10 @@ def validate_event_references(
     attendance: ActualAttendanceJsonSchema | None,
 ) -> None:
     """
-    Ensure results and attendance event dates match extracted responses.events.
+    Check results and attendance event dates against responses.events.
+
+    A hand-made schedule can hold an event that no response offered. It loads, and
+    each such event is logged as a warning.
 
     Note: Attendance events can exist without responses (apply-results workflow),
     but results always require responses since they represent scheduled output.
@@ -330,17 +334,16 @@ def validate_event_references(
     if results:
         if not event_starts:
             raise ValueError("results require responses with events")
-        missing_result_events = [
-            event.start_dt for event in results.valid_events if event.start_dt not in event_starts
-        ]
-        if missing_result_events:
-            raise ValueError(f"result event not found: {missing_result_events}")
+        _warn_not_offered("results.json", results.valid_events, event_starts)
 
     if attendance and event_starts:
-        missing_attendance_events = [
-            event.start_dt
-            for event in attendance.valid_events
-            if event.start_dt not in event_starts
-        ]
-        if missing_attendance_events:
-            raise ValueError(f"attendance event not found: {missing_attendance_events}")
+        _warn_not_offered("actual_attendance.json", attendance.valid_events, event_starts)
+
+
+def _warn_not_offered(file_name: str, recorded_events: list, event_starts: set) -> None:
+    for event in recorded_events:
+        if event.start_dt not in event_starts:
+            logging.warning(
+                f"{file_name}: event {event.legacy_id} on {event.start_dt:%Y-%m-%d %H:%M} "
+                "is not an offered event (no response offered it); loaded as recorded"
+            )

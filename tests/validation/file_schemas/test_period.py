@@ -519,8 +519,8 @@ class TestPeriodFileSchema:
 
         assert_error_for_model(e.value.errors(), "event not in member's original availability")
 
-    def test_results_event_not_found_raises(self, ctx):
-        """Test that results event not in extracted responses events raises error."""
+    def test_results_event_not_offered_loads_with_warning(self, ctx, caplog):
+        """A results event that no response offered loads, with a warning."""
         data = period_data(
             {
                 "responses": {
@@ -545,15 +545,14 @@ class TestPeriodFileSchema:
             }
         )
 
-        with pytest.raises(ValidationError) as e:
-            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+        with caplog.at_level("WARNING"):
+            schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
 
-        assert len(e.value.errors()) > 0
-        errors_str = str(e.value.errors())
-        assert "result event" in errors_str.lower() or "event" in errors_str.lower()
+        assert len(schema.results.valid_events) == 1
+        assert "results.json: event 2" in caplog.text
 
-    def test_attendance_event_not_found_raises(self, ctx):
-        """Test that attendance event not in extracted responses events raises error."""
+    def test_attendance_event_not_offered_loads_with_warning(self, ctx, caplog):
+        """An attendance event that no response offered loads, with a warning."""
         data = period_data(
             {
                 "responses": {
@@ -575,13 +574,11 @@ class TestPeriodFileSchema:
             }
         )
 
-        with pytest.raises(ValidationError) as e:
-            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+        with caplog.at_level("WARNING"):
+            schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
 
-        # Should fail validation with at least one error
-        assert len(e.value.errors()) > 0
-        errors_str = str(e.value.errors())
-        assert "attendance event" in errors_str.lower() or "event" in errors_str.lower()
+        assert len(schema.attendance.valid_events) == 1
+        assert "actual_attendance.json: event 1" in caplog.text
 
 
 @pytest.mark.unit
@@ -968,8 +965,8 @@ class TestValidateEventReferences:
         # Should not raise
         validate_event_references(event_starts, None, None)
 
-    def test_result_not_found_raises(self, ctx):
-        """Error case: Results event not in event_starts."""
+    def test_result_not_offered_warns(self, ctx, caplog):
+        """A hand-made schedule can hold an event that no response offered: warn, load."""
         from datetime import datetime
         from zoneinfo import ZoneInfo
 
@@ -991,12 +988,15 @@ class TestValidateEventReferences:
             },
             context={"ctx": ctx},
         )
-        with pytest.raises(ValueError) as e:
+        with caplog.at_level("WARNING"):
             validate_event_references(event_starts, results, None)
-        assert "result event not found" in str(e.value)
+        assert "results.json" in caplog.text
+        assert "event 1" in caplog.text
+        assert "2020-01-05" in caplog.text
+        assert "no response offered" in caplog.text
 
-    def test_attendance_not_found_raises(self, ctx):
-        """Error case: Attendance event not in event_starts."""
+    def test_attendance_not_offered_warns(self, ctx, caplog):
+        """An attendance event that no response offered: warn, load."""
         from datetime import datetime
         from zoneinfo import ZoneInfo
 
@@ -1015,9 +1015,12 @@ class TestValidateEventReferences:
             },
             context={"ctx": ctx},
         )
-        with pytest.raises(ValueError) as e:
+        with caplog.at_level("WARNING"):
             validate_event_references(event_starts, None, attendance)
-        assert "attendance event not found" in str(e.value)
+        assert "actual_attendance.json" in caplog.text
+        assert "event 1" in caplog.text
+        assert "2020-01-05" in caplog.text
+        assert "no response offered" in caplog.text
 
 
 @pytest.mark.unit

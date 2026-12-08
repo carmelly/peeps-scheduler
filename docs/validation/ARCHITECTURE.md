@@ -210,6 +210,7 @@ Row 10, Availability: Duration 75 minutes not valid
 - Response emails must exist in members.csv
 - Roster entries in results/attendance must reference valid member IDs
 - Period config emails must exist in members.csv
+- A results or attendance event that no response offered (a hand-made schedule) loads as recorded, with a warning that names the file, event id and date. `results.json` still needs a responses file with events.
 
 **Error Examples**:
 
