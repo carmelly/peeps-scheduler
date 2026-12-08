@@ -368,6 +368,11 @@ Validation is performed after parsing file contents into in-memory structures.
 `file_io` remains responsible for reading CSV/JSON and shaping raw data; schemas
 validate the resulting payload.
 
+The CLI does not call this layer directly. It loads a period through
+`period_io.FilePeriodLoader`, which takes the year from the period name and calls
+`load_and_validate_period` (see `docs/architecture/baseline-v1-overview.md`,
+section 3.4a).
+
 ### Integration Pattern
 
 ```python

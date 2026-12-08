@@ -53,12 +53,14 @@ Schedule dance practice sessions where:
              └── availability-report (Generate availability report)
              │
 ┌────────────▼────────────────────────────────────────────────┐
-│                   Data Layer                                │
-│                   (file_io.py)                              │
-│  ┌──────────────┐    ┌──────────────┐   ┌──────────────┐   │
-│  │ members.csv  │◄───┤ responses.csv│   │ output.json  │   │
-│  │  (static)    │    │  (period)    │   │  (working)   │   │
-│  └──────────────┘    └──────────────┘   └──────────────┘   │
+│                   Period Storage                            │
+│        (period_io: PeriodLoader / PeriodSaver)              │
+│  FilePeriodLoader ──► validation layer ──► PeriodData       │
+│  FilePeriodSaver  ◄── results, updated members, PeriodData  │
+│  ┌──────────────┐    ┌──────────────┐   ┌────────────────┐ │
+│  │ members.csv  │    │ responses.csv│   │period_config   │ │
+│  │              │    │              │   │.json, *.json   │ │
+│  └──────────────┘    └──────────────┘   └────────────────┘ │
 └────────────┬────────────────────────────────────────────────┘
              │
 ┌────────────▼────────────────────────────────────────────────┐
@@ -417,6 +419,21 @@ Handles two formats:
 - `--data-folder` - Path to period folder
 
 **Purpose:** Generate availability summary report from responses
+
+### 3.4a period_io
+
+**Purpose:** Keeps all period storage behind two independent interfaces, so `Scheduler` works only with domain objects and any loader pairs with any saver.
+
+- `PeriodLoader.load(period, *, require_responses=True, require_attendance=False) -> PeriodData`
+- `PeriodSaver.save_period(period, data)`: every input file of a period, and its results when present.
+- `PeriodSaver.save_results(period, sequence)`: the output of `run` (`results.json`).
+- `PeriodSaver.save_updated_members(period, peeps)`: the output of `apply-results` (`members_updated.csv`).
+- `FilePeriodLoader` and `FilePeriodSaver` work on `<root>/<period>/`. The loader takes the year from the period name and calls `validation.load_and_validate_period`.
+- `period_snapshot(data)` gives a comparable form of a `PeriodData`. Two stores hold the same period when their snapshots are equal.
+
+`main.py` builds the file loader and saver on `peeps-data/original/` and passes them to `run` and `apply-results`. `Scheduler(period_data, period, saver, ...)` saves through its saver and touches no path. `pretty-results`, `availability-report` and `add-member` still read their files directly.
+
+`save_period` refuses, and writes nothing, when the folder holds `period_config.json`, `results.json` or `actual_attendance.json` that the data has no content for. It writes `responses.csv` with `Event:` rows, so each event keeps its id and an event that no member chose stays in the period. The domain keeps no response time, so the timestamp column holds a fixed value. `Peep.role` holds the response's primary role, so `members.csv` gets that role for a member who answered with a different one.
 
 ---
 
