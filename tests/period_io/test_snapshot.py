@@ -1,5 +1,6 @@
 """Tests for period_snapshot, the comparable form of a PeriodData."""
 
+from dataclasses import replace
 import pytest
 from peeps_scheduler.models import Role
 from peeps_scheduler.period_io import period_snapshot
@@ -53,6 +54,10 @@ def _drop_topic(data):
     data.topics.pop()
 
 
+def _change_metric(data):
+    data.results_metrics["priority_fulfilled"] += 1
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -65,6 +70,7 @@ def _drop_topic(data):
         _drop_cancelled_event,
         _drop_partner_target,
         _drop_topic,
+        _change_metric,
     ],
 )
 def test_snapshot_differs_when_content_differs(change):
@@ -72,6 +78,13 @@ def test_snapshot_differs_when_content_differs(change):
     change(changed)
 
     assert period_snapshot(changed) != period_snapshot(_load())
+
+
+def test_snapshot_tells_a_hand_made_schedule_from_one_with_metrics():
+    without = replace(_load(), results_metrics=None)
+
+    assert period_snapshot(without) != period_snapshot(_load())
+    assert period_snapshot(without)["results_metrics"] is None
 
 
 def test_snapshot_refers_to_peeps_and_events_by_id():

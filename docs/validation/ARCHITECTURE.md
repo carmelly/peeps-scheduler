@@ -331,7 +331,7 @@ valid_events[0].date: 'invalid date string' does not match expected format
 
 ### 5. Results (results.json)
 
-**Purpose**: Validates scheduler output events (ignores metrics)
+**Purpose**: Validates scheduler output events and reads the run metrics
 
 **Structure**:
 
@@ -360,6 +360,7 @@ valid_events[0].date: 'invalid date string' does not match expected format
 - No overlap between attendee and alternate IDs
 - Event start datetimes and legacy ids are unique within the file
 - As for attendance, the roster is not held to the class `max_role`; a role above the cap loads with a warning
+- The run metrics are optional numbers: `num_unique_attendees`, `priority_fulfilled`, `partnerships_fulfilled`, `mutual_unique_fulfilled`, `mutual_repeat_fulfilled`, `one_sided_fulfilled`, `system_weight` and `normalized_utilization`. `PeriodData.results_metrics` holds the ones the file has, and is `None` for a hand-made schedule that has none. `save_period` writes them back. A metric that is not a number is an error. Other keys (`leaders_string`, `unscheduled_peeps`, `topic_assignments`) are ignored.
 
 ---
 

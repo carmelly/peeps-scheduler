@@ -437,6 +437,8 @@ Handles two formats:
 
 `save_results` and `save_period` write each event of `results.json` and `actual_attendance.json` through `Event.to_roster_dict`. Names follow one rule, `Peep.name` (`display_name`, else `full_name`). With alternates, the entry also holds `leaders_string` and `followers_string` from `Event.get_participants_str`, so `pretty-results` shows alternates on an exported file.
 
+`PeriodData.results_metrics` holds the run metrics of `results.json` that the file has (`None` for a hand-made schedule), and `save_period` writes them back.
+
 `save_period` refuses, and writes nothing, when the folder holds `period_config.json`, `results.json` or `actual_attendance.json` that the data has no content for. It writes `responses.csv` with `Event:` rows, so each event keeps its id and an event that no member chose stays in the period. `Peep.responded_at` holds the time of the member's response (`None` without one), and `save_period` writes it back to the timestamp column. `Peep.role` holds the response's primary role, so `members.csv` gets that role for a member who answered with a different one.
 
 ---

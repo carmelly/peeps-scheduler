@@ -105,7 +105,8 @@ class FilePeriodSaver:
                 {
                     "valid_events": [
                         e.to_roster_dict(with_alternates=True) for e in data.results_events
-                    ]
+                    ],
+                    **(data.results_metrics or {}),
                 }
                 if data.results_events
                 else None

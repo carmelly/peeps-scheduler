@@ -27,10 +27,39 @@ class ResultEventJsonSchema(BaseEventJsonSchema):
         return self
 
 
+METRIC_NAMES = (
+    "num_unique_attendees",
+    "priority_fulfilled",
+    "partnerships_fulfilled",
+    "mutual_unique_fulfilled",
+    "mutual_repeat_fulfilled",
+    "one_sided_fulfilled",
+    "system_weight",
+    "normalized_utilization",
+)
+
+
 class ResultsJsonSchema(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="ignore")
 
     valid_events: list[ResultEventJsonSchema] = Field(alias="valid_events")
+
+    # The run metrics. A hand-made schedule has none, and an old file has some.
+    num_unique_attendees: int | None = None
+    priority_fulfilled: int | None = None
+    partnerships_fulfilled: int | None = None
+    mutual_unique_fulfilled: int | None = None
+    mutual_repeat_fulfilled: int | None = None
+    one_sided_fulfilled: int | None = None
+    system_weight: int | float | None = None
+    normalized_utilization: int | float | None = None
+
+    def metrics(self) -> dict | None:
+        """The run metrics that the file holds, or None when it holds none."""
+        found = {
+            name: getattr(self, name) for name in METRIC_NAMES if getattr(self, name) is not None
+        }
+        return found or None
 
     @model_validator(mode="after")
     def validate_unique_events(self):

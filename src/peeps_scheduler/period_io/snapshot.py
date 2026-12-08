@@ -29,6 +29,11 @@ def period_snapshot(data: PeriodData) -> dict:
     is compared without a change here.
     """
     return {
-        field.name: [_item(item) for item in getattr(data, field.name)]
-        for field in dataclasses.fields(data)
+        field.name: _field_value(getattr(data, field.name)) for field in dataclasses.fields(data)
     }
+
+
+def _field_value(value):
+    if value is None or isinstance(value, dict):
+        return value
+    return [_item(item) for item in value]

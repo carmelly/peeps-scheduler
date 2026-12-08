@@ -212,6 +212,49 @@ class TestFilePeriodSaverPeriod:
         assert written["valid_events"] == sequence.to_dict()["valid_events"]
         assert any("[alt:" in event["leaders_string"] for event in written["valid_events"])
 
+    def test_loads_only_the_run_metrics_that_the_file_has(self, period_root):
+        partial = FilePeriodLoader(period_root).load("2026-06")
+        full = FilePeriodLoader(period_root).load("2025-09")
+
+        assert partial.results_metrics == {"num_unique_attendees": 5, "priority_fulfilled": 9}
+        assert full.results_metrics == {
+            "num_unique_attendees": 24,
+            "priority_fulfilled": 1,
+            "partnerships_fulfilled": 0,
+            "mutual_unique_fulfilled": 0,
+            "mutual_repeat_fulfilled": 0,
+            "one_sided_fulfilled": 0,
+            "system_weight": 29,
+            "normalized_utilization": 94.44,
+        }
+
+    def test_a_hand_made_schedule_has_no_metrics(self, period_root, tmp_path):
+        path = period_root / "2026-06" / "results.json"
+        events = json.loads(path.read_text(encoding="utf-8"))["valid_events"]
+        path.write_text(json.dumps({"valid_events": events}), encoding="utf-8")
+        original = FilePeriodLoader(period_root).load("2026-06")
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+
+        written = json.loads((target / "2026-06" / "results.json").read_text(encoding="utf-8"))
+        assert original.results_metrics is None
+        assert set(written) == {"valid_events"}
+        assert FilePeriodLoader(target).load("2026-06").results_metrics is None
+
+    @pytest.mark.parametrize("period", sorted(PERIOD_SOURCES))
+    def test_save_period_writes_the_run_metrics_back(self, period_root, tmp_path, period):
+        original = FilePeriodLoader(period_root).load(period)
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period(period, original)
+
+        written = json.loads((target / period / "results.json").read_text(encoding="utf-8"))
+        assert {key: written[key] for key in written if key != "valid_events"} == (
+            original.results_metrics
+        )
+        assert FilePeriodLoader(target).load(period).results_metrics == original.results_metrics
+
     def test_round_trip_keeps_the_time_of_each_response(self, period_root, tmp_path):
         original = FilePeriodLoader(period_root).load("2026-06")
         target = tmp_path / "target"

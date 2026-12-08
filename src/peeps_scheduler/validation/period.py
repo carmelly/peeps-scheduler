@@ -44,6 +44,8 @@ class PeriodData:
     cancelled_member_availability: list[CancelledMemberAvailability] = ()
     partnership_requests: list[PartnershipRequest] = ()
     topics: list[str] = ()
+    # The run metrics of results.json that the file holds; None for a hand-made schedule.
+    results_metrics: dict | None = None
 
 
 def load_and_validate_period(
@@ -224,4 +226,5 @@ def to_period_data(period_schema: PeriodFileSchema, year: int) -> PeriodData:
         cancelled_member_availability=cancelled_availability,
         partnership_requests=partnership_requests,
         topics=period_schema.topics,
+        results_metrics=period_schema.results.metrics() if period_schema.results else None,
     )
