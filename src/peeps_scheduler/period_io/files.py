@@ -4,8 +4,8 @@ import csv
 import logging
 from pathlib import Path
 from peeps_scheduler import file_io
-from peeps_scheduler.constants import DATE_FORMAT, RESPONSE_TIMESTAMP_FORMAT
-from peeps_scheduler.models import Event, EventSequence, Peep, Role
+from peeps_scheduler.constants import RESPONSE_TIMESTAMP_FORMAT
+from peeps_scheduler.models import Event, EventSequence, Peep
 from peeps_scheduler.validation.parsers import SWITCH_PREFERENCE_TEXT
 from peeps_scheduler.validation.period import PeriodData, load_and_validate_period
 
@@ -97,14 +97,14 @@ class FilePeriodSaver:
         optional_files = {
             "period_config.json": config or None,
             "actual_attendance.json": (
-                {"valid_events": [_roster_event(e) for e in data.attendance_events]}
+                {"valid_events": [e.to_roster_dict() for e in data.attendance_events]}
                 if data.attendance_events
                 else None
             ),
             "results.json": (
                 {
                     "valid_events": [
-                        _roster_event(e, with_alternates=True) for e in data.results_events
+                        e.to_roster_dict(with_alternates=True) for e in data.results_events
                     ]
                 }
                 if data.results_events
@@ -187,26 +187,3 @@ def _period_config(data: PeriodData) -> dict:
     if data.topics:
         config["topics"] = list(data.topics)
     return config
-
-
-def _roster_entry(peep: Peep, role: Role) -> dict:
-    return {"id": peep.id, "name": peep.display_name or peep.full_name, "role": role.value}
-
-
-def _roster_event(event: Event, with_alternates: bool = False) -> dict:
-    entry = {
-        "id": event.id,
-        "date": event.date.strftime(DATE_FORMAT),
-        "duration_minutes": event.duration_minutes,
-        "attendees": [
-            _roster_entry(peep, Role.LEADER if peep in event.leaders else Role.FOLLOWER)
-            for peep in event.attendees
-        ],
-    }
-    if with_alternates:
-        entry["alternates"] = [_roster_entry(peep, Role.LEADER) for peep in event.alt_leaders] + [
-            _roster_entry(peep, Role.FOLLOWER) for peep in event.alt_followers
-        ]
-    if event.topic is not None:
-        entry["topic"] = event.topic
-    return entry

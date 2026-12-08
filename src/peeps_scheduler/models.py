@@ -61,7 +61,7 @@ class Peep:
 
     @property
     def name(self):
-        return self.display_name
+        return self.display_name or self.full_name
 
     def can_attend(self, event):
         """Checks if a peep can attend an event based on peep availability, event limit, and interval.
@@ -504,6 +504,31 @@ class Event:
             "duration_minutes": self.duration_minutes,
         }
 
+    def to_roster_dict(self, with_alternates: bool = False) -> dict:
+        """The event with its attendees, as results.json and actual_attendance.json hold it.
+
+        With alternates, it also holds the alternates and the participant strings that
+        `pretty-results` prints. Both writers of these files use this one entry.
+        """
+
+        def entry(peep: "Peep", role: Role) -> dict:
+            return {"id": peep.id, "name": peep.name, "role": role.value}
+
+        data = self.to_dict()
+        data["attendees"] = [
+            entry(peep, Role.LEADER if peep in self._leaders else Role.FOLLOWER)
+            for peep in self.attendees
+        ]
+        if with_alternates:
+            data["alternates"] = [entry(peep, Role.LEADER) for peep in self.alt_leaders] + [
+                entry(peep, Role.FOLLOWER) for peep in self.alt_followers
+            ]
+            data["leaders_string"] = self.get_participants_str(Role.LEADER)
+            data["followers_string"] = self.get_participants_str(Role.FOLLOWER)
+        if self.topic is not None:
+            data["topic"] = self.topic
+        return data
+
     @classmethod
     def from_dict(cls, data):
         """Convert dictionary data back into an Event object."""
@@ -591,33 +616,7 @@ class EventSequence:
     def to_dict(self):
         return {
             "valid_events": [
-                {
-                    "id": event.id,
-                    "date": event.date.strftime(DATE_FORMAT),
-                    "duration_minutes": event.duration_minutes,
-                    "attendees": [
-                        {
-                            "id": peep.id,
-                            "name": peep.name,
-                            "role": (
-                                Role.LEADER.value if peep in event._leaders else Role.FOLLOWER.value
-                            ),
-                        }
-                        for peep in event.attendees
-                    ],
-                    "alternates": [
-                        {"id": peep.id, "name": peep.name, "role": Role.LEADER.value}
-                        for peep in event.alt_leaders
-                    ]
-                    + [
-                        {"id": peep.id, "name": peep.name, "role": Role.FOLLOWER.value}
-                        for peep in event.alt_followers
-                    ],
-                    "leaders_string": event.get_participants_str(Role.LEADER),
-                    "followers_string": event.get_participants_str(Role.FOLLOWER),
-                    **({"topic": event.topic} if event.topic is not None else {}),
-                }
-                for event in self.valid_events
+                event.to_roster_dict(with_alternates=True) for event in self.valid_events
             ],
             "num_unique_attendees": self.num_unique_attendees,
             "priority_fulfilled": self.priority_fulfilled,

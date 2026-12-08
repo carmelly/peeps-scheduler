@@ -435,6 +435,8 @@ Handles two formats:
 
 `tests/period_io/test_real_periods.py` is the merge gate of the file adapters. For each folder of `peeps-data/original/` with a `members.csv`, it loads the period, saves it with `save_period` into a temp folder, loads it again and compares the snapshots. A folder must load unless the test lists it as a legacy file; the legacy folders belong to the backfill. The test only reads `peeps-data` and is skipped without it. A worktree has no `peeps-data`: set `PEEPS_DATA_ROOT` to the `original` folder of the main checkout.
 
+`save_results` and `save_period` write each event of `results.json` and `actual_attendance.json` through `Event.to_roster_dict`. Names follow one rule, `Peep.name` (`display_name`, else `full_name`). With alternates, the entry also holds `leaders_string` and `followers_string` from `Event.get_participants_str`, so `pretty-results` shows alternates on an exported file.
+
 `save_period` refuses, and writes nothing, when the folder holds `period_config.json`, `results.json` or `actual_attendance.json` that the data has no content for. It writes `responses.csv` with `Event:` rows, so each event keeps its id and an event that no member chose stays in the period. `Peep.responded_at` holds the time of the member's response (`None` without one), and `save_period` writes it back to the timestamp column. `Peep.role` holds the response's primary role, so `members.csv` gets that role for a member who answered with a different one.
 
 ---

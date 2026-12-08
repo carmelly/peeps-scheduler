@@ -523,6 +523,53 @@ class TestEventDataConversion:
         assert data["date"] == "2025-03-15 19:00"  # Formatted string, not datetime object
         assert data["duration_minutes"] == 90
 
+    def test_to_roster_dict_lists_attendees_with_their_role(self, event_factory, peep_factory):
+        event = event_factory(id=3, topic="Spins")
+        event.add_attendee(peep_factory(id=1, display_name="Ann"), Role.LEADER)
+        event.add_attendee(
+            peep_factory(id=2, display_name="Bea", role=Role.FOLLOWER), Role.FOLLOWER
+        )
+
+        data = event.to_roster_dict()
+
+        assert data == {
+            "id": 3,
+            "date": "2025-01-15 18:00",
+            "duration_minutes": 120,
+            "attendees": [
+                {"id": 1, "name": "Ann", "role": "leader"},
+                {"id": 2, "name": "Bea", "role": "follower"},
+            ],
+            "topic": "Spins",
+        }
+
+    def test_to_roster_dict_names_a_peep_without_display_name_by_full_name(
+        self, event_factory, peep_factory
+    ):
+        event = event_factory()
+        event.add_attendee(peep_factory(id=1, full_name="Ann Able", display_name=None), Role.LEADER)
+
+        assert event.to_roster_dict()["attendees"][0]["name"] == "Ann Able"
+
+    def test_to_roster_dict_with_alternates_adds_alternates_and_participant_strings(
+        self, event_factory, peep_factory
+    ):
+        event = event_factory()
+        event.add_attendee(peep_factory(id=1, display_name="Ann"), Role.LEADER)
+        event.add_alternate(peep_factory(id=2, display_name="Cy"), Role.LEADER)
+        event.add_alternate(
+            peep_factory(id=3, display_name="Di", role=Role.FOLLOWER), Role.FOLLOWER
+        )
+
+        data = event.to_roster_dict(with_alternates=True)
+
+        assert data["alternates"] == [
+            {"id": 2, "name": "Cy", "role": "leader"},
+            {"id": 3, "name": "Di", "role": "follower"},
+        ]
+        assert data["leaders_string"] == "Leaders(1): Ann [alt: Cy]"
+        assert data["followers_string"] == "Followers(0):  [alt: Di]"
+
     def test_from_dict_recreates_event(self, event_factory, peep_factory):
         """Test that from_dict can recreate an event from dict data."""
         original_data = {"id": 123, "date": "2025-07-20 18:00", "duration_minutes": 120}

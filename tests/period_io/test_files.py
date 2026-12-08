@@ -199,6 +199,19 @@ class TestFilePeriodSaverPeriod:
 
         assert period_snapshot(reloaded) == period_snapshot(original)
 
+    @pytest.mark.parametrize("period", sorted(PERIOD_SOURCES))
+    def test_save_period_writes_results_events_as_a_run_does(self, period_root, tmp_path, period):
+        original = FilePeriodLoader(period_root).load(period)
+        sequence = EventSequence(original.events, original.peeps)
+        sequence.valid_events = list(original.results_events)
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period(period, original)
+
+        written = json.loads((target / period / "results.json").read_text(encoding="utf-8"))
+        assert written["valid_events"] == sequence.to_dict()["valid_events"]
+        assert any("[alt:" in event["leaders_string"] for event in written["valid_events"])
+
     def test_round_trip_keeps_the_time_of_each_response(self, period_root, tmp_path):
         original = FilePeriodLoader(period_root).load("2026-06")
         target = tmp_path / "target"
