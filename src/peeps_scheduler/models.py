@@ -61,7 +61,7 @@ class Peep:
 
     @property
     def name(self):
-        return self.display_name or self.full_name
+        return self.display_name
 
     def can_attend(self, event):
         """Checks if a peep can attend an event based on peep availability, event limit, and interval.

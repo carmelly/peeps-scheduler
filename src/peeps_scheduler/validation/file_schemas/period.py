@@ -173,14 +173,8 @@ def validate_roster_entries(
         if not member:
             missing_roster_ids.append(entry.id)
             continue
-        if member.display_name:
-            expected = member.display_name
-            if entry.name.casefold() != expected.casefold():
-                name_mismatches.append(entry.id)
-        else:
-            expected = member.full_name
-            if entry.name.casefold() != expected.casefold():
-                name_mismatches.append(entry.id)
+        if entry.name.casefold() != member.display_name.casefold():
+            name_mismatches.append(entry.id)
 
     if missing_roster_ids:
         raise ValueError(f"roster id not found: {sorted(set(missing_roster_ids))}")

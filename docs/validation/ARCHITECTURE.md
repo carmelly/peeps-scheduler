@@ -190,7 +190,7 @@ Row 10, Availability: Duration 75 minutes not valid
 
 - `id` (required): Integer > 0, must be unique
 - `Name` (required): Full name (non-empty string)
-- `Display Name` (optional): Display name (non-empty string)
+- `Display Name` (required): Display name (non-empty string), unique. A missing or blank value is a validation error. It is the name in `results.json` and `actual_attendance.json`.
 - `Email Address` (required): Valid email format, must be unique
 - `Role` (required): "Leader" or "Follower"
 - `Index` (required): Integer >= 0

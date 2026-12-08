@@ -11,7 +11,6 @@ from pydantic import (
 )
 from peeps_scheduler.validation.fields import (
     OptionalEmailAddressStr,
-    OptionalPersonNameStr,
     PersonNameStr,
     RoleEnum,
 )
@@ -23,7 +22,7 @@ class MemberCsvRowSchema(BaseModel):
 
     id: PositiveInt = Field(alias="id")
     full_name: PersonNameStr = Field(alias="Name")
-    display_name: OptionalPersonNameStr = Field(default=None, alias="Display Name")
+    display_name: PersonNameStr = Field(alias="Display Name")
     email_address: OptionalEmailAddressStr = Field(default=None, alias="Email Address")
     role: RoleEnum = Field(alias="Role")
 
@@ -68,11 +67,7 @@ class MembersCsvFileSchema(RootModel[list[MemberCsvRowSchema]]):
         names = [row.full_name.casefold() for row in rows if row.full_name]
         validate_unique(names, msg="duplicate name")
 
-        display_names = [
-            row.display_name.casefold()
-            for row in rows
-            if row.display_name and row.display_name.strip()
-        ]
+        display_names = [row.display_name.casefold() for row in rows]
         validate_unique(display_names, msg="duplicate display name")
 
         return self

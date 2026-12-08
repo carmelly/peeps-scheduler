@@ -543,14 +543,6 @@ class TestEventDataConversion:
             "topic": "Spins",
         }
 
-    def test_to_roster_dict_names_a_peep_without_display_name_by_full_name(
-        self, event_factory, peep_factory
-    ):
-        event = event_factory()
-        event.add_attendee(peep_factory(id=1, full_name="Ann Able", display_name=None), Role.LEADER)
-
-        assert event.to_roster_dict()["attendees"][0]["name"] == "Ann Able"
-
     def test_to_roster_dict_with_alternates_adds_alternates_and_participant_strings(
         self, event_factory, peep_factory
     ):

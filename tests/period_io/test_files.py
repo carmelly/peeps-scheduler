@@ -81,7 +81,7 @@ class TestFilePeriodLoader:
                 {"id": 1, "name": "Alice", "role": "leader"},
                 {"id": 2, "name": "Bob", "role": "follower"},
                 {"id": 3, "name": "Cara", "role": "follower"},
-                {"id": 4, "name": "Dan Delta", "role": "follower"},
+                {"id": 4, "name": "Dan", "role": "follower"},
                 {"id": 5, "name": "Eve", "role": "follower"},
             ],
         }

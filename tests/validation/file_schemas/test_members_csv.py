@@ -25,12 +25,23 @@ class TestMemberCsvRowSchema:
         assert schema.active is True
         assert schema.date_joined.year == 2020
 
-    def test_display_name_none_allowed(self, ctx):
-        schema = MemberCsvRowSchema.model_validate(
-            member_data({"Display Name": None}),
-            context={"ctx": ctx},
-        )
-        assert schema.display_name is None
+    @pytest.mark.parametrize("value", [None, "", "   "])
+    def test_blank_display_name_raises(self, ctx, value):
+        with pytest.raises(ValidationError) as e:
+            MemberCsvRowSchema.model_validate(
+                member_data({"Display Name": value}),
+                context={"ctx": ctx},
+            )
+        assert_error_for_field(e.value.errors(), "Display Name", "")
+
+    def test_missing_display_name_column_raises(self, ctx):
+        data = member_data()
+        del data["Display Name"]
+
+        with pytest.raises(ValidationError) as e:
+            MemberCsvRowSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_field(e.value.errors(), "Display Name", "")
 
     @pytest.mark.parametrize("date_value", ["1/2/2020", "2020-01-02"])
     def test_date_joined_accepts_multiple_formats(self, ctx, date_value):
