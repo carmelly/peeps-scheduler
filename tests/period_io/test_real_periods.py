@@ -34,10 +34,9 @@ NOT_LOADABLE = {
 
 
 def _real_periods() -> list[str]:
-    """Name each folder with a members.csv. Other folders (left by old test runs) are no period."""
     if not DATA_ROOT.is_dir():
         return []
-    return sorted(path.name for path in DATA_ROOT.iterdir() if (path / "members.csv").is_file())
+    return sorted(path.name for path in DATA_ROOT.iterdir() if path.is_dir())
 
 
 def _load(root: Path, period: str):
@@ -47,6 +46,8 @@ def _load(root: Path, period: str):
 @pytest.mark.skipif(not DATA_ROOT.is_dir(), reason=f"no peeps-data at {DATA_ROOT}")
 @pytest.mark.parametrize("period", _real_periods())
 def test_real_period_round_trips(period, tmp_path):
+    if not (DATA_ROOT / period / "members.csv").is_file():
+        pytest.skip(f"{period}: no members.csv, so not a period (left by old test runs)")
     try:
         original = _load(DATA_ROOT, period)
     except (FileValidationError, FileNotFoundError, ValueError) as exc:
