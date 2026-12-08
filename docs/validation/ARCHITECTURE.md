@@ -310,6 +310,7 @@ partnership_requests: duplicate requester email in partnerships
 - Attendees list must be non-empty
 - No duplicate attendee IDs within attendees
 - Event start datetimes and legacy ids are unique within the file
+- The roster is not held to the class `max_role`: a recorded roster loads as recorded, and each role above the cap logs a warning with the period, file, event and count. The scheduler keeps the cap for its own assignments.
 
 **Error Examples**:
 
@@ -357,6 +358,7 @@ valid_events[0].date: 'invalid date string' does not match expected format
 - No duplicate alternate IDs within alternates
 - No overlap between attendee and alternate IDs
 - Event start datetimes and legacy ids are unique within the file
+- As for attendance, the roster is not held to the class `max_role`; a role above the cap loads with a warning
 
 ---
 
