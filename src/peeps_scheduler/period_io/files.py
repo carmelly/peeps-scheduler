@@ -4,7 +4,7 @@ import csv
 import logging
 from pathlib import Path
 from peeps_scheduler import file_io
-from peeps_scheduler.constants import DATE_FORMAT
+from peeps_scheduler.constants import DATE_FORMAT, RESPONSE_TIMESTAMP_FORMAT
 from peeps_scheduler.models import Event, EventSequence, Peep, Role
 from peeps_scheduler.validation.parsers import SWITCH_PREFERENCE_TEXT
 from peeps_scheduler.validation.period import PeriodData, load_and_validate_period
@@ -21,10 +21,6 @@ RESPONSES_CSV_FIELDS = [
     "Event Duration",
     "Deep Dive Topics",
 ]
-
-# The domain keeps no response time. One response per member survives the load,
-# so any fixed time keeps the period the same.
-RESPONSE_TIMESTAMP = "01/01/2000 00:00:00"
 
 
 def period_year(period: str) -> int:
@@ -149,7 +145,7 @@ def _save_responses_csv(data: PeriodData, path: Path) -> None:
     ]
     rows.extend(
         {
-            "Timestamp": RESPONSE_TIMESTAMP,
+            "Timestamp": peep.responded_at.strftime(RESPONSE_TIMESTAMP_FORMAT),
             "Email Address": peep.email,
             "Name": peep.full_name,
             "Primary Role": peep.role.value.capitalize(),

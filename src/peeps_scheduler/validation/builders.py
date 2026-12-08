@@ -51,6 +51,7 @@ def _member_to_peep(
     if response_data:
         response = response_data.responses[0]
         peep_data["role"] = response.primary_role
+        peep_data["responded_at"] = response.timestamp
         if events_by_datetime is None:
             raise ValueError(
                 "events_by_datetime is required when response_data is provided "

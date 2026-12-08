@@ -248,6 +248,24 @@ class TestMemberToPeep:
 
         assert peep.responded is True
 
+    def test_member_with_response_keeps_response_time(self, ctx):
+        """The response's timestamp becomes responded_at; no response leaves None."""
+        member_schema = MembersCsvFileSchema.model_validate([member_data()]).root[0]
+        response_ctx = ValidationContext(year=2020, tz=DEFAULT_TIMEZONE)
+        response_schema = ResponsesCsvFileSchema.model_validate(
+            {
+                "responses": [response_data({"Timestamp": "03/04/2020 18:30:15"})],
+                "event_rows": None,
+            },
+            context={"ctx": response_ctx},
+        )
+
+        events_by_datetime = _events_by_datetime(response_schema)
+        peep = _member_to_peep(member_schema, response_schema, events_by_datetime)
+
+        assert peep.responded_at == datetime.datetime(2020, 3, 4, 18, 30, 15)
+        assert _member_to_peep(member_schema).responded_at is None
+
     def test_member_with_none_email_address(self, ctx):
         """Edge case: Member with None email_address (inactive)."""
         member_schemas = MembersCsvFileSchema.model_validate(

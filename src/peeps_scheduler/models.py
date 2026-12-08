@@ -43,6 +43,7 @@ class Peep:
         self.active = kwargs.get("active")
         self.date_joined = kwargs.get("date_joined")
         self.responded = kwargs.get("responded", False)
+        self.responded_at = kwargs.get("responded_at")  # None for a member without a response
 
     def to_csv(self) -> dict:
         return {

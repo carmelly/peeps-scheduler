@@ -4,6 +4,7 @@ import csv
 import json
 import logging
 from dataclasses import replace
+from datetime import datetime
 import pytest
 from peeps_scheduler.file_io import PEEPS_CSV_FIELDS
 from peeps_scheduler.models import EventSequence, Role
@@ -197,6 +198,21 @@ class TestFilePeriodSaverPeriod:
         reloaded = FilePeriodLoader(target).load(period)
 
         assert period_snapshot(reloaded) == period_snapshot(original)
+
+    def test_round_trip_keeps_the_time_of_each_response(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+        reloaded = FilePeriodLoader(target).load("2026-06")
+
+        times = {peep.email: peep.responded_at for peep in reloaded.peeps if peep.responded}
+        assert times["alice@test.com"] == datetime(2026, 5, 20, 10, 0, 0)
+        assert times["bob@test.com"] == datetime(2026, 5, 20, 11, 0, 0)
+        assert {peep.responded_at for peep in reloaded.peeps if not peep.responded} == {None}
+        with (target / "2026-06" / "responses.csv").open(newline="", encoding="utf-8") as f:
+            written = {row["Email Address"]: row["Timestamp"] for row in csv.DictReader(f)}
+        assert written["alice@test.com"] == "05/20/2026 10:00:00"
 
     def test_round_trip_keeps_an_event_no_response_chose(self, period_root, tmp_path):
         original = FilePeriodLoader(period_root).load("2026-06")

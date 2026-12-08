@@ -11,6 +11,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from peeps_scheduler.constants import RESPONSE_TIMESTAMP_FORMAT
 from peeps_scheduler.models import SwitchPreference
 from peeps_scheduler.validation.fields import (
     EmailAddressStr,
@@ -64,7 +65,7 @@ class ResponseCsvRowSchema(BaseModel):
         if not isinstance(v, str):
             raise ValueError("Timestamp must be a string")
         try:
-            return datetime.strptime(v, "%m/%d/%Y %H:%M:%S")
+            return datetime.strptime(v, RESPONSE_TIMESTAMP_FORMAT)
         except ValueError as e:
             raise ValueError(f"Timestamp format not recognized: {v}") from e
 
