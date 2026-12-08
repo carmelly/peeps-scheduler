@@ -142,9 +142,9 @@ Responses can optionally include event header rows (for old-format availability)
 - `Email Address` (required): Valid email format
 - `Primary Role` (required): "Leader" or "Follower" (case-insensitive)
 - `Secondary Role` (optional): Switch preference enum value
-- `Max Sessions` (required): Integer >= 0
+- `Max Sessions` (required unless moot): Integer >= 0
 - `Availability` (required): List or comma-separated date strings (EventSpecList)
-- `Min Interval Days` (required): Integer >= 0
+- `Min Interval Days` (required unless moot): Integer >= 0
 - Event rows (optional): `Name` (old-format only), `Event Duration` minutes
 - `events` (derived): Deduplicated `EventSpec` list extracted from event rows or availability
 
@@ -164,6 +164,10 @@ Responses can optionally include event header rows (for old-format availability)
 
 - Availability strings must all use the same format (all old or all new)
 - If event rows exist, availability must use the old format and match event rows
+- The form leaves out a question only when the period makes it moot, so a missing column takes the moot value and is otherwise an error that names the column:
+  - `Max Sessions` missing: 1 when the period has exactly one event.
+  - `Min Interval Days` missing: 0 when the period has one event, or every pair of events is 14 or more days apart.
+  - An empty cell is not a missing column; it is still an error.
 
 **Error Examples**:
 
