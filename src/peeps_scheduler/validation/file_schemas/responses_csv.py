@@ -1,3 +1,4 @@
+import itertools
 import logging
 import re
 from datetime import datetime
@@ -22,6 +23,9 @@ from peeps_scheduler.validation.fields import (
 from peeps_scheduler.validation.helpers import normalize_email_for_match, validate_unique
 from peeps_scheduler.validation.parsers import EventSpec, parse_event_name, parse_switch_preference
 
+# Events this far apart make the form's interval question moot.
+MOOT_INTERVAL_DAYS = 14
+
 
 def _strip_parenthetical(value: str) -> str:
     if not value:
@@ -43,8 +47,9 @@ class ResponseCsvRowSchema(BaseModel):
     timestamp: datetime = Field(alias="Timestamp")
     email_address: EmailAddressStr = Field(alias="Email Address")
     primary_role: RoleEnum = Field(alias="Primary Role")
-    max_sessions: NonNegativeInt = Field(alias="Max Sessions")
-    min_interval_days: NonNegativeInt = Field(alias="Min Interval Days")
+    # None only when the column is missing; ResponsesCsvFileSchema fills the moot value.
+    max_sessions: NonNegativeInt | None = Field(alias="Max Sessions", default=None)
+    min_interval_days: NonNegativeInt | None = Field(alias="Min Interval Days", default=None)
 
     # Optional fields
     display_name: OptionalPersonNameStr = Field(alias="Display Name", default=None)
@@ -205,5 +210,34 @@ class ResponsesCsvFileSchema(BaseModel):
                         unique_events_map[event_start] = event_spec
 
             self.events = list(unique_events_map.values())
+
+        return self
+
+    @model_validator(mode="after")
+    def fill_moot_session_columns(self):
+        """Fill Max Sessions or Min Interval Days when the form left out a moot question.
+
+        Runs after extract_and_deduplicate_events, which sets self.events.
+        """
+        if any(response.max_sessions is None for response in self.responses):
+            if len(self.events) != 1:
+                raise ValueError(
+                    "Max Sessions column missing from responses.csv; "
+                    "it can be left out only when the period has one event"
+                )
+            for response in self.responses:
+                response.max_sessions = 1
+
+        if any(response.min_interval_days is None for response in self.responses):
+            starts = sorted(event.start.date() for event in self.events)
+            gaps = [(later - earlier).days for earlier, later in itertools.pairwise(starts)]
+            if any(gap < MOOT_INTERVAL_DAYS for gap in gaps):
+                raise ValueError(
+                    "Min Interval Days column missing from responses.csv; "
+                    f"it can be left out only when events are {MOOT_INTERVAL_DAYS} "
+                    "or more days apart"
+                )
+            for response in self.responses:
+                response.min_interval_days = 0
 
         return self

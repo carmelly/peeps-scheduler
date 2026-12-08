@@ -349,3 +349,77 @@ class TestResponsesCsvFileSchema:
         # Second event from event_rows (not in availability)
         assert schema.events[1].start == datetime(2020, 1, 10, 18, 30, tzinfo=ctx.tz)
         assert schema.events[1].duration_minutes == 90
+
+
+def _responses_without(columns, availability):
+    row = response_data({"Availability": availability})
+    for column in columns:
+        del row[column]
+    return {"responses": [row]}
+
+
+class TestMissingSessionColumns:
+    """The form leaves out Max Sessions or Min Interval Days only when the period makes it moot."""
+
+    @pytest.mark.parametrize(
+        "missing,availability,expected",
+        [
+            (
+                ["Max Sessions", "Min Interval Days"],
+                "Saturday January 4 - 1pm",
+                (1, 0),
+            ),
+            (
+                ["Min Interval Days"],
+                "Saturday January 4 - 1pm, Saturday January 18 - 1pm",
+                (2, 0),
+            ),
+        ],
+        ids=["one-event-both-missing", "events-14-days-apart-interval-missing"],
+    )
+    def test_missing_column_takes_its_moot_value(self, ctx, missing, availability, expected):
+        schema = ResponsesCsvFileSchema.model_validate(
+            _responses_without(missing, availability), context={"ctx": ctx}
+        )
+
+        response = schema.responses[0]
+        assert (response.max_sessions, response.min_interval_days) == expected
+
+    @pytest.mark.parametrize(
+        "missing,availability,message",
+        [
+            (
+                ["Max Sessions"],
+                "Saturday January 4 - 1pm, Saturday January 18 - 1pm",
+                (
+                    "Max Sessions column missing from responses.csv; "
+                    "it can be left out only when the period has one event"
+                ),
+            ),
+            (
+                ["Min Interval Days"],
+                "Saturday January 4 - 1pm, Saturday January 11 - 1pm",
+                (
+                    "Min Interval Days column missing from responses.csv; "
+                    "it can be left out only when events are 14 or more days apart"
+                ),
+            ),
+        ],
+        ids=["max-sessions-several-events", "interval-events-closer-than-14-days"],
+    )
+    def test_missing_column_fails_when_it_matters(self, ctx, missing, availability, message):
+        with pytest.raises(ValidationError) as e:
+            ResponsesCsvFileSchema.model_validate(
+                _responses_without(missing, availability), context={"ctx": ctx}
+            )
+
+        assert_error_for_model(e.value.errors(), message)
+
+    @pytest.mark.parametrize("column", ["Max Sessions", "Min Interval Days"])
+    def test_empty_cell_is_not_a_missing_column(self, ctx, column):
+        row = response_data({column: ""})
+
+        with pytest.raises(ValidationError) as e:
+            ResponsesCsvFileSchema.model_validate({"responses": [row]}, context={"ctx": ctx})
+
+        assert [error["loc"][-1] for error in e.value.errors()] == [column]
