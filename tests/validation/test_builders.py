@@ -248,6 +248,24 @@ class TestMemberToPeep:
 
         assert peep.responded is True
 
+    def test_member_with_response_keeps_response_time(self, ctx):
+        """The response's timestamp becomes responded_at; no response leaves None."""
+        member_schema = MembersCsvFileSchema.model_validate([member_data()]).root[0]
+        response_ctx = ValidationContext(year=2020, tz=DEFAULT_TIMEZONE)
+        response_schema = ResponsesCsvFileSchema.model_validate(
+            {
+                "responses": [response_data({"Timestamp": "03/04/2020 18:30:15"})],
+                "event_rows": None,
+            },
+            context={"ctx": response_ctx},
+        )
+
+        events_by_datetime = _events_by_datetime(response_schema)
+        peep = _member_to_peep(member_schema, response_schema, events_by_datetime)
+
+        assert peep.responded_at == datetime.datetime(2020, 3, 4, 18, 30, 15)
+        assert _member_to_peep(member_schema).responded_at is None
+
     def test_member_with_none_email_address(self, ctx):
         """Edge case: Member with None email_address (inactive)."""
         member_schemas = MembersCsvFileSchema.model_validate(
@@ -616,3 +634,55 @@ class TestBuildResultsEvents:
         assert peeps[1] in event.followers
         assert peeps[2] in event.alt_leaders
         assert peeps[3] in event.alt_followers
+
+
+@pytest.mark.parametrize(
+    "build,schema_class,payload_builder,event_builder,extra",
+    [
+        (
+            build_attendance_events,
+            ActualAttendanceJsonSchema,
+            attendance_data,
+            attendance_event_data,
+            {},
+        ),
+        (
+            build_results_events,
+            ResultsJsonSchema,
+            results_data,
+            result_event_data,
+            {"alternates": []},
+        ),
+    ],
+    ids=["attendance", "results"],
+)
+def test_recorded_roster_above_the_class_cap_builds(
+    build, schema_class, payload_builder, event_builder, extra, peep_factory, ctx
+):
+    """A recorded roster is a fact: it builds even above max_role (3 per role for 60 min)."""
+    followers = [peep_factory(id=i, role=Role.FOLLOWER) for i in range(1, 5)]
+    payload = payload_builder(
+        {
+            "valid_events": [
+                event_builder(
+                    {
+                        "id": 0,
+                        "date": "2020-01-04 13:00",
+                        "duration_minutes": 60,
+                        "attendees": [
+                            {"id": peep.id, "name": name, "role": "follower"}
+                            for peep, name in zip(
+                                followers, ["Ann", "Bea", "Cat", "Dee"], strict=True
+                            )
+                        ],
+                        **extra,
+                    }
+                )
+            ]
+        }
+    )
+    schema = schema_class.model_validate(payload, context={"ctx": ctx})
+
+    events = build(schema, followers)
+
+    assert events[0].followers == tuple(followers)

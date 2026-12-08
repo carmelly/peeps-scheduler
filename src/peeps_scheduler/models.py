@@ -43,6 +43,7 @@ class Peep:
         self.active = kwargs.get("active")
         self.date_joined = kwargs.get("date_joined")
         self.responded = kwargs.get("responded", False)
+        self.responded_at = kwargs.get("responded_at")  # None for a member without a response
 
     def to_csv(self) -> dict:
         return {
@@ -226,11 +227,13 @@ class Event:
     # 	else:
     # 		self._alt_followers = peeps
 
-    def add_attendee(self, peep: Peep, role: Role):
+    def add_attendee(self, peep: Peep, role: Role, *, enforce_cap: bool = True):
         """
         Adds peep to the appropriate role list and tracks assignment order.
+
+        enforce_cap=False is for a recorded roster, which can exceed max_role.
         """
-        if self.is_full(role):
+        if enforce_cap and self.is_full(role):
             logging.error(f"Attempted to overfill {role.value} for Event {self.id}")
             raise RuntimeError(f"Too many attendees in role {role.value} for Event {self.id}")
 
@@ -501,6 +504,31 @@ class Event:
             "duration_minutes": self.duration_minutes,
         }
 
+    def to_roster_dict(self, with_alternates: bool = False) -> dict:
+        """The event with its attendees, as results.json and actual_attendance.json hold it.
+
+        With alternates, it also holds the alternates and the participant strings that
+        `pretty-results` prints. Both writers of these files use this one entry.
+        """
+
+        def entry(peep: "Peep", role: Role) -> dict:
+            return {"id": peep.id, "name": peep.name, "role": role.value}
+
+        data = self.to_dict()
+        data["attendees"] = [
+            entry(peep, Role.LEADER if peep in self._leaders else Role.FOLLOWER)
+            for peep in self.attendees
+        ]
+        if with_alternates:
+            data["alternates"] = [entry(peep, Role.LEADER) for peep in self.alt_leaders] + [
+                entry(peep, Role.FOLLOWER) for peep in self.alt_followers
+            ]
+            data["leaders_string"] = self.get_participants_str(Role.LEADER)
+            data["followers_string"] = self.get_participants_str(Role.FOLLOWER)
+        if self.topic is not None:
+            data["topic"] = self.topic
+        return data
+
     @classmethod
     def from_dict(cls, data):
         """Convert dictionary data back into an Event object."""
@@ -588,33 +616,7 @@ class EventSequence:
     def to_dict(self):
         return {
             "valid_events": [
-                {
-                    "id": event.id,
-                    "date": event.date.strftime(DATE_FORMAT),
-                    "duration_minutes": event.duration_minutes,
-                    "attendees": [
-                        {
-                            "id": peep.id,
-                            "name": peep.name,
-                            "role": (
-                                Role.LEADER.value if peep in event._leaders else Role.FOLLOWER.value
-                            ),
-                        }
-                        for peep in event.attendees
-                    ],
-                    "alternates": [
-                        {"id": peep.id, "name": peep.name, "role": Role.LEADER.value}
-                        for peep in event.alt_leaders
-                    ]
-                    + [
-                        {"id": peep.id, "name": peep.name, "role": Role.FOLLOWER.value}
-                        for peep in event.alt_followers
-                    ],
-                    "leaders_string": event.get_participants_str(Role.LEADER),
-                    "followers_string": event.get_participants_str(Role.FOLLOWER),
-                    **({"topic": event.topic} if event.topic is not None else {}),
-                }
-                for event in self.valid_events
+                event.to_roster_dict(with_alternates=True) for event in self.valid_events
             ],
             "num_unique_attendees": self.num_unique_attendees,
             "priority_fulfilled": self.priority_fulfilled,

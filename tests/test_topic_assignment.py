@@ -1,23 +1,22 @@
 """
-Tests for topic assignment behavior and results serialization.
+Tests for topic assignment behavior. The results serialization tests are in
+tests/period_io/test_files.py, beside the saver that writes results.json.
 """
 
-import json
 import peeps_scheduler.constants as constants
 from peeps_scheduler.models import EventSequence, Role
 from peeps_scheduler.scheduler import Scheduler
 from peeps_scheduler.validation.period import PeriodData
+from tests.fakes import RecordingPeriodSaver
 
 
 def create_topic_scheduler(period_data, tmp_path):
-    scheduler = Scheduler(
+    return Scheduler(
         period_data=period_data,
-        data_folder="test",
+        period="test",
+        saver=RecordingPeriodSaver(),
         max_events=constants.DEFAULT_MAX_EVENTS,
     )
-    scheduler.period_path = tmp_path
-    scheduler.result_json = str(tmp_path / "results.json")
-    return scheduler
 
 
 def build_sequence(events, peeps):
@@ -224,35 +223,3 @@ class TestSchedulerTopicAssignment:
         scheduler._assign_topics(sequence)
 
         assert event_one.topic == "Topic A"
-
-    def test_save_sequence_includes_topic_assignments(self, tmp_path, peep_factory, event_factory):
-        peeps = [peep_factory(id=1, email="alice@example.com", topic_votes=["Topic A"])]
-        event_one = event_factory(id=1)
-        event_one.add_attendee(peeps[0], Role.LEADER)
-        sequence = build_sequence([event_one], peeps)
-
-        period_data = PeriodData(peeps=peeps, events=[], topics=["Topic A"])
-        scheduler = create_topic_scheduler(period_data, tmp_path)
-
-        scheduler._assign_topics(sequence)
-        scheduler._save_sequence(sequence)
-
-        updated = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
-        assert updated["topic_assignments"] == {"1": "Topic A"}
-        assert updated["valid_events"][0]["topic"] == "Topic A"
-
-    def test_save_sequence_skips_topics_without_configuration(
-        self, tmp_path, peep_factory, event_factory
-    ):
-        peeps = [peep_factory(id=1, email="alice@example.com", topic_votes=["Topic A"])]
-        event_one = event_factory(id=1)
-        event_one.add_attendee(peeps[0], Role.LEADER)
-        sequence = build_sequence([event_one], peeps)
-
-        period_data = PeriodData(peeps=peeps, events=[], topics=[])
-        scheduler = create_topic_scheduler(period_data, tmp_path)
-
-        scheduler._save_sequence(sequence)
-
-        updated = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
-        assert "topic_assignments" not in updated

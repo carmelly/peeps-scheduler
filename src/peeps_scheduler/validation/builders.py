@@ -51,6 +51,7 @@ def _member_to_peep(
     if response_data:
         response = response_data.responses[0]
         peep_data["role"] = response.primary_role
+        peep_data["responded_at"] = response.timestamp
         if events_by_datetime is None:
             raise ValueError(
                 "events_by_datetime is required when response_data is provided "
@@ -238,7 +239,7 @@ def build_partnerships(
 def build_attendance_events(
     attendance: ActualAttendanceJsonSchema | None, peeps: list[Peep]
 ) -> list[Event]:
-    """Build Event objects from validated attendance data."""
+    """Build Event objects from validated attendance data, without the class cap."""
     if attendance is None:
         return []
     peeps_by_id = {peep.id: peep for peep in peeps}
@@ -252,13 +253,13 @@ def build_attendance_events(
         )
         for attendee in attendance_event.attendees:
             peep = peeps_by_id[attendee.id]
-            event.add_attendee(peep, attendee.role)
+            event.add_attendee(peep, attendee.role, enforce_cap=False)
         events.append(event)
     return events
 
 
 def build_results_events(results: ResultsJsonSchema | None, peeps: list[Peep]) -> list[Event]:
-    """Build Event objects from validated results data."""
+    """Build Event objects from validated results data, without the class cap."""
     if results is None:
         return []
     peeps_by_id = {peep.id: peep for peep in peeps}
@@ -272,7 +273,7 @@ def build_results_events(results: ResultsJsonSchema | None, peeps: list[Peep]) -
         )
         for attendee in result_event.attendees:
             peep = peeps_by_id[attendee.id]
-            event.add_attendee(peep, attendee.role)
+            event.add_attendee(peep, attendee.role, enforce_cap=False)
         for alternate in result_event.alternates:
             peep = peeps_by_id[alternate.id]
             event.add_alternate(peep, alternate.role)

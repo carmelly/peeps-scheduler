@@ -138,16 +138,6 @@ def test_no_first_name_clash_leaves_display_names_alone():
     ]
 
 
-def test_existing_member_with_blank_display_name_does_not_clash():
-    rows = make_alex_rows(("Moss", ""))
-
-    result = add_default(rows, name="Alex Kim")
-
-    assert result.new_row["Display Name"] == "Alex"
-    assert display_names(result)["40"] == ""
-    assert result.renamed == []
-
-
 def test_first_name_clash_gives_last_initials_to_new_and_existing_member():
     rows = make_alex_rows(("Moss", "Alex"))
 

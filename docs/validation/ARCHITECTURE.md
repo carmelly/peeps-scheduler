@@ -142,9 +142,9 @@ Responses can optionally include event header rows (for old-format availability)
 - `Email Address` (required): Valid email format
 - `Primary Role` (required): "Leader" or "Follower" (case-insensitive)
 - `Secondary Role` (optional): Switch preference enum value
-- `Max Sessions` (required): Integer >= 0
+- `Max Sessions` (required unless moot): Integer >= 0
 - `Availability` (required): List or comma-separated date strings (EventSpecList)
-- `Min Interval Days` (required): Integer >= 0
+- `Min Interval Days` (required unless moot): Integer >= 0
 - Event rows (optional): `Name` (old-format only), `Event Duration` minutes
 - `events` (derived): Deduplicated `EventSpec` list extracted from event rows or availability
 
@@ -164,6 +164,10 @@ Responses can optionally include event header rows (for old-format availability)
 
 - Availability strings must all use the same format (all old or all new)
 - If event rows exist, availability must use the old format and match event rows
+- The form leaves out a question only when the period makes it moot, so a missing column takes the moot value and is otherwise an error that names the column:
+  - `Max Sessions` missing: 1 when the period has exactly one event.
+  - `Min Interval Days` missing: 0 when the period has one event, or every pair of events is 14 or more days apart.
+  - An empty cell is not a missing column; it is still an error.
 
 **Error Examples**:
 
@@ -186,7 +190,7 @@ Row 10, Availability: Duration 75 minutes not valid
 
 - `id` (required): Integer > 0, must be unique
 - `Name` (required): Full name (non-empty string)
-- `Display Name` (optional): Display name (non-empty string)
+- `Display Name` (required): Display name (non-empty string), unique. A missing or blank value is a validation error. It is the name in `results.json` and `actual_attendance.json`.
 - `Email Address` (required): Valid email format, must be unique
 - `Role` (required): "Leader" or "Follower"
 - `Index` (required): Integer >= 0
@@ -206,6 +210,7 @@ Row 10, Availability: Duration 75 minutes not valid
 - Response emails must exist in members.csv
 - Roster entries in results/attendance must reference valid member IDs
 - Period config emails must exist in members.csv
+- A results or attendance event that no response offered (a hand-made schedule) loads as recorded, with a warning that names the file, event id and date. `results.json` still needs a responses file with events.
 
 **Error Examples**:
 
@@ -306,6 +311,7 @@ partnership_requests: duplicate requester email in partnerships
 - Attendees list must be non-empty
 - No duplicate attendee IDs within attendees
 - Event start datetimes and legacy ids are unique within the file
+- The roster is not held to the class `max_role`: a recorded roster loads as recorded, and each role above the cap logs a warning with the period, file, event and count. The scheduler keeps the cap for its own assignments.
 
 **Error Examples**:
 
@@ -325,7 +331,7 @@ valid_events[0].date: 'invalid date string' does not match expected format
 
 ### 5. Results (results.json)
 
-**Purpose**: Validates scheduler output events (ignores metrics)
+**Purpose**: Validates scheduler output events and reads the run metrics
 
 **Structure**:
 
@@ -353,6 +359,8 @@ valid_events[0].date: 'invalid date string' does not match expected format
 - No duplicate alternate IDs within alternates
 - No overlap between attendee and alternate IDs
 - Event start datetimes and legacy ids are unique within the file
+- As for attendance, the roster is not held to the class `max_role`; a role above the cap loads with a warning
+- The run metrics are optional numbers: `num_unique_attendees`, `priority_fulfilled`, `partnerships_fulfilled`, `mutual_unique_fulfilled`, `mutual_repeat_fulfilled`, `one_sided_fulfilled`, `system_weight` and `normalized_utilization`. `PeriodData.results_metrics` holds the ones the file has, and is `None` for a hand-made schedule that has none. `save_period` writes them back. A metric that is not a number is an error. Other keys (`leaders_string`, `unscheduled_peeps`, `topic_assignments`) are ignored.
 
 ---
 
@@ -361,6 +369,11 @@ valid_events[0].date: 'invalid date string' does not match expected format
 Validation is performed after parsing file contents into in-memory structures.
 `file_io` remains responsible for reading CSV/JSON and shaping raw data; schemas
 validate the resulting payload.
+
+The CLI does not call this layer directly. It loads a period through
+`period_io.FilePeriodLoader`, which takes the year from the period name and calls
+`load_and_validate_period` (see `docs/architecture/baseline-v1-overview.md`,
+section 3.4a).
 
 ### Integration Pattern
 

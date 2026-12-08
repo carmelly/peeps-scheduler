@@ -45,6 +45,40 @@ class TestResultEventJsonSchema:
 
 @pytest.mark.unit
 class TestResultsJsonSchema:
+    def test_run_metrics_are_optional_fields(self, ctx):
+        full = results_data(
+            {
+                "priority_fulfilled": 4,
+                "partnerships_fulfilled": 1,
+                "mutual_unique_fulfilled": 0,
+                "mutual_repeat_fulfilled": 0,
+                "one_sided_fulfilled": 1,
+                "normalized_utilization": 94.44,
+            }
+        )
+        hand_made = {"valid_events": [result_event_data()]}
+
+        schema = ResultsJsonSchema.model_validate(full, context={"ctx": ctx})
+        bare = ResultsJsonSchema.model_validate(hand_made, context={"ctx": ctx})
+
+        assert schema.metrics() == {
+            "num_unique_attendees": 2,
+            "priority_fulfilled": 4,
+            "partnerships_fulfilled": 1,
+            "mutual_unique_fulfilled": 0,
+            "mutual_repeat_fulfilled": 0,
+            "one_sided_fulfilled": 1,
+            "system_weight": 10,
+            "normalized_utilization": 94.44,
+        }
+        assert bare.metrics() is None
+
+    def test_a_metric_that_is_not_a_number_raises(self, ctx):
+        with pytest.raises(ValidationError):
+            ResultsJsonSchema.model_validate(
+                results_data({"system_weight": "heavy"}), context={"ctx": ctx}
+            )
+
     def test_attendees_and_alternates_no_overlap(self, ctx):
         data = results_data(
             {

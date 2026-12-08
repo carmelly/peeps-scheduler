@@ -1,6 +1,7 @@
 from zoneinfo import ZoneInfo
 
 DATE_FORMAT = "%Y-%m-%d %H:%M"
+RESPONSE_TIMESTAMP_FORMAT = "%m/%d/%Y %H:%M:%S"
 DATESTR_FORMAT = "%A %B %d - %I%p"
 
 CLASS_CONFIG = {

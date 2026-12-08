@@ -53,6 +53,20 @@ class TestEventAttendeeManagement:
         with pytest.raises(RuntimeError, match="Too many attendees in role leader"):
             event.add_attendee(overflow_peep, Role.LEADER)
 
+    def test_add_attendee_without_cap_accepts_a_recorded_roster_above_max_role(
+        self, event_factory, peep_factory
+    ):
+        """A recorded roster can exceed the class cap; duplicates stay refused."""
+        event = event_factory(duration_minutes=60)  # 60min = max 3 per role
+        leaders = [peep_factory(id=i + 1, role=Role.LEADER) for i in range(4)]
+
+        for leader in leaders:
+            event.add_attendee(leader, Role.LEADER, enforce_cap=False)
+
+        assert event.leaders == tuple(leaders)
+        with pytest.raises(RuntimeError, match="Cannot add attendee twice"):
+            event.add_attendee(leaders[0], Role.LEADER, enforce_cap=False)
+
     def test_add_attendee_prevents_duplicates(self, event_factory, peep_factory):
         """Test that same peep cannot be added twice."""
         event = event_factory()
@@ -508,6 +522,45 @@ class TestEventDataConversion:
         assert data["id"] == 42
         assert data["date"] == "2025-03-15 19:00"  # Formatted string, not datetime object
         assert data["duration_minutes"] == 90
+
+    def test_to_roster_dict_lists_attendees_with_their_role(self, event_factory, peep_factory):
+        event = event_factory(id=3, topic="Spins")
+        event.add_attendee(peep_factory(id=1, display_name="Ann"), Role.LEADER)
+        event.add_attendee(
+            peep_factory(id=2, display_name="Bea", role=Role.FOLLOWER), Role.FOLLOWER
+        )
+
+        data = event.to_roster_dict()
+
+        assert data == {
+            "id": 3,
+            "date": "2025-01-15 18:00",
+            "duration_minutes": 120,
+            "attendees": [
+                {"id": 1, "name": "Ann", "role": "leader"},
+                {"id": 2, "name": "Bea", "role": "follower"},
+            ],
+            "topic": "Spins",
+        }
+
+    def test_to_roster_dict_with_alternates_adds_alternates_and_participant_strings(
+        self, event_factory, peep_factory
+    ):
+        event = event_factory()
+        event.add_attendee(peep_factory(id=1, display_name="Ann"), Role.LEADER)
+        event.add_alternate(peep_factory(id=2, display_name="Cy"), Role.LEADER)
+        event.add_alternate(
+            peep_factory(id=3, display_name="Di", role=Role.FOLLOWER), Role.FOLLOWER
+        )
+
+        data = event.to_roster_dict(with_alternates=True)
+
+        assert data["alternates"] == [
+            {"id": 2, "name": "Cy", "role": "leader"},
+            {"id": 3, "name": "Di", "role": "follower"},
+        ]
+        assert data["leaders_string"] == "Leaders(1): Ann [alt: Cy]"
+        assert data["followers_string"] == "Followers(0):  [alt: Di]"
 
     def test_from_dict_recreates_event(self, event_factory, peep_factory):
         """Test that from_dict can recreate an event from dict data."""
