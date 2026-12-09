@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import datetime
 import pytest
 from peeps_scheduler.file_io import PEEPS_CSV_FIELDS
-from peeps_scheduler.models import EventSequence, Role
+from peeps_scheduler.models import EventSequence, Role, SessionType
 from peeps_scheduler.period_io import (
     FilePeriodLoader,
     FilePeriodSaver,
@@ -283,6 +283,47 @@ class TestFilePeriodSaverPeriod:
         assert [event.id for event in reloaded.events] == [0, 1, 2, 3]
         assert period_snapshot(reloaded) == period_snapshot(original)
 
+    def test_loader_puts_the_session_type_on_each_typed_event(self, period_root):
+        loaded = FilePeriodLoader(period_root).load("2026-06")
+
+        types = {(event.date.month, event.date.day): event.session_type for event in loaded.events}
+        assert types == {
+            (6, 6): SessionType.SPOTLIGHT,
+            (6, 12): None,
+            (6, 13): SessionType.DEEP_DIVE,
+            (6, 20): None,
+        }
+
+    def test_round_trip_keeps_the_session_type_of_each_event(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+        reloaded = FilePeriodLoader(target).load("2026-06")
+
+        assert period_snapshot(reloaded) == period_snapshot(original)
+        assert [event.session_type for event in reloaded.events] == [
+            event.session_type for event in original.events
+        ]
+        config = json.loads((target / "2026-06" / "period_config.json").read_text())
+        assert config["session_types"] == {
+            "Saturday June 6 - 4pm": "spotlight",
+            "Saturday June 13 - 4pm": "deep_dive",
+        }
+
+    def test_save_period_writes_no_session_types_for_an_untyped_period(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        for event in original.events:
+            event.session_type = None
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+
+        config = json.loads((target / "2026-06" / "period_config.json").read_text())
+        assert "session_types" not in config
+        reloaded = FilePeriodLoader(target).load("2026-06")
+        assert {event.session_type for event in reloaded.events} == {None}
+
     def test_save_period_over_the_same_period_succeeds(self, period_root, tmp_path):
         original = FilePeriodLoader(period_root).load("2026-06")
         saver = FilePeriodSaver(tmp_path / "target")
@@ -301,6 +342,8 @@ class TestFilePeriodSaverPeriod:
         sparser = FilePeriodLoader(period_root).load("2026-06")
         for peep in sparser.peeps:
             peep.topic_votes = []
+        for event in sparser.events:
+            event.session_type = None
         sparser = replace(
             sparser,
             results_events=[],

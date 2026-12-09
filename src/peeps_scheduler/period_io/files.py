@@ -187,4 +187,10 @@ def _period_config(data: PeriodData) -> dict:
         ]
     if data.topics:
         config["topics"] = list(data.topics)
+    if any(event.session_type for event in data.events):
+        config["session_types"] = {
+            _event_name(event): event.session_type.value
+            for event in data.events
+            if event.session_type
+        }
     return config

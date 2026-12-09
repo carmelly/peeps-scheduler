@@ -11,7 +11,23 @@ Following testing philosophy:
 import datetime
 import pytest
 import peeps_scheduler.constants as constants
-from peeps_scheduler.models import Event, Peep, Role, SwitchPreference
+from peeps_scheduler.models import Event, Peep, Role, SessionType, SwitchPreference
+
+
+class TestEventSessionType:
+    """An event carries an optional session type."""
+
+    def test_defaults_to_no_type(self, event_factory):
+        assert event_factory().session_type is None
+
+    def test_keeps_the_type_it_is_given(self, event_factory):
+        event = event_factory(session_type=SessionType.DEEP_DIVE)
+
+        assert event.session_type is SessionType.DEEP_DIVE
+
+    def test_type_values_are_the_file_names(self):
+        assert SessionType("spotlight") is SessionType.SPOTLIGHT
+        assert SessionType("deep_dive") is SessionType.DEEP_DIVE
 
 
 class TestEventAttendeeManagement:

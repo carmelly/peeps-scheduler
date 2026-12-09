@@ -1,7 +1,7 @@
 import logging
 import re
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-from peeps_scheduler.validation.fields import EmailAddressStr, EventSpecList
+from peeps_scheduler.validation.fields import EmailAddressStr, EventSpecList, SessionTypeMap
 from peeps_scheduler.validation.file_schemas.attendance_json import (
     ActualAttendanceJsonSchema,
     RosterEntryJsonSchema,
@@ -70,6 +70,7 @@ class PeriodFileSchema(BaseModel):
     cancelled_member_availability: list[CancelledAvailabilityJsonSchema] = []
     partnership_requests: list[PartnershipRequestJsonSchema] = []
     topics: list[str] = []
+    session_types: SessionTypeMap = {}
 
     @field_validator("topics", mode="before")
     @classmethod
@@ -114,6 +115,7 @@ class PeriodFileSchema(BaseModel):
             self.cancelled_events,
             self.cancelled_member_availability,
         )
+        validate_session_types(event_starts, self.session_types)
         validate_topics(self.topics)
         # Topics in period_config.json and Deep Dive Topics votes in responses.csv must
         # come together. One without the other means the month was set up wrong (the
@@ -219,6 +221,17 @@ def _topic_lookup(topics: list[str]) -> dict[str, str]:
         if normalized:
             lookup.setdefault(normalized, topic)
     return lookup
+
+
+def validate_session_types(event_starts: set, session_types: dict) -> None:
+    """Ensure each session type names an event that the responses offer."""
+    if not session_types:
+        return
+    if not event_starts:
+        raise ValueError("session types require responses with events")
+    missing = sorted(start.isoformat() for start in session_types if start not in event_starts)
+    if missing:
+        raise ValueError(f"session type event not found: {missing}")
 
 
 def validate_topics(topics: list[str] | None) -> None:

@@ -1,6 +1,13 @@
 """Factory functions and validation wrappers for schema-to-domain conversion."""
 
-from peeps_scheduler.models import CancelledMemberAvailability, Event, PartnershipRequest, Peep
+from datetime import datetime
+from peeps_scheduler.models import (
+    CancelledMemberAvailability,
+    Event,
+    PartnershipRequest,
+    Peep,
+    SessionType,
+)
 from peeps_scheduler.validation.file_schemas.attendance_json import ActualAttendanceJsonSchema
 from peeps_scheduler.validation.file_schemas.members_csv import MemberCsvRowSchema
 from peeps_scheduler.validation.file_schemas.period import (
@@ -68,11 +75,18 @@ def _member_to_peep(
     return Peep(**peep_data)
 
 
-def _event_spec_to_event(event_id: int, spec: EventSpec) -> Event:
+def _event_spec_to_event(
+    event_id: int, spec: EventSpec, session_type: SessionType | None = None
+) -> Event:
     """
     Convert validated event spec to Event domain object.
     """
-    return Event(id=event_id, date=spec.start, duration_minutes=spec.duration_minutes)
+    return Event(
+        id=event_id,
+        date=spec.start,
+        duration_minutes=spec.duration_minutes,
+        session_type=session_type,
+    )
 
 
 def build_peeps(
@@ -129,7 +143,11 @@ def build_peeps(
     return peeps
 
 
-def build_events(event_specs: list[EventSpec], preserve_order: bool) -> list[Event]:
+def build_events(
+    event_specs: list[EventSpec],
+    preserve_order: bool,
+    session_types: dict[datetime, SessionType] | None = None,
+) -> list[Event]:
     """
     Build Event domain objects from validated EventSpec instances.
 
@@ -137,6 +155,7 @@ def build_events(event_specs: list[EventSpec], preserve_order: bool) -> list[Eve
         event_specs: Validated EventSpec list.
         preserve_order: Controls whether the resulting events keep the original
             input order or are sorted chronologically.
+        session_types: Session type by event start; an event not in it has none.
 
             - When event rows (e.g. explicit `event_rows` in the input file) are
               present and their order should be preserved, call this function
@@ -152,7 +171,11 @@ def build_events(event_specs: list[EventSpec], preserve_order: bool) -> list[Eve
     ordered_specs = (
         event_specs if preserve_order else sorted(event_specs, key=lambda spec: spec.start)
     )
-    events = [_event_spec_to_event(index, spec) for index, spec in enumerate(ordered_specs)]
+    session_types = session_types or {}
+    events = [
+        _event_spec_to_event(index, spec, session_types.get(spec.start))
+        for index, spec in enumerate(ordered_specs)
+    ]
     return events
 
 

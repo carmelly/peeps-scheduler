@@ -116,6 +116,7 @@ def _infer_validation_file(error: ValidationError, period_dir: Path) -> Path:
             "cancelled_member_availability",
             "partnership_requests",
             "topics",
+            "session_types",
         }:
             return period_dir / "period_config.json"
     return period_dir / "period_config.json"
@@ -182,6 +183,7 @@ def load_period_files(
         ),
         "partnership_requests": period_config_data.get("partnership_requests", []),
         "topics": period_config_data.get("topics", []),
+        "session_types": period_config_data.get("session_types", {}),
     }
 
     if results_file.is_file():
@@ -207,7 +209,9 @@ def to_period_data(period_schema: PeriodFileSchema, year: int) -> PeriodData:
         PeriodData with all components assembled
     """
     preserve_order = bool(period_schema.responses.event_rows)
-    events = build_events(period_schema.responses.events, preserve_order)
+    events = build_events(
+        period_schema.responses.events, preserve_order, period_schema.session_types
+    )
     peeps = build_peeps(period_schema.members.root, period_schema.responses, events)
     results_events = build_results_events(period_schema.results, peeps)
     attendance_events = build_attendance_events(period_schema.attendance, peeps)

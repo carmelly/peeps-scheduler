@@ -6,5 +6,9 @@
     "partnership_requests": [
         {"requester_email": "alice@test.com", "target_emails": ["bob@test.com", "cara@test.com"]}
     ],
-    "topics": ["Spins", "Musicality (timing, phrasing)"]
+    "topics": ["Spins", "Musicality (timing, phrasing)"],
+    "session_types": {
+        "Saturday June 6th - 4pm to 5:30pm": "spotlight",
+        "Saturday June 13th - 4pm to 6pm": "deep_dive"
+    }
 }

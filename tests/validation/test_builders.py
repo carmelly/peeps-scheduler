@@ -9,6 +9,7 @@ from peeps_scheduler.models import (
     PartnershipRequest,
     Peep,
     Role,
+    SessionType,
     SwitchPreference,
 )
 from peeps_scheduler.validation.builders import (
@@ -327,6 +328,26 @@ class TestBuildEvents:
 
         assert [event.id for event in events] == [0, 1]
         assert [event.date for event in events] == [specs[0].start, specs[1].start]
+
+    def test_build_events_sets_the_session_type_of_each_event_by_start(self):
+        """Happy path: a typed event carries its type; an event without one has none."""
+        specs = [
+            EventSpec(
+                start=datetime.datetime(2020, 1, 4, 13, 0),
+                duration_minutes=90,
+                raw="Saturday January 4 - 1pm",
+            ),
+            EventSpec(
+                start=datetime.datetime(2020, 1, 5, 13, 0),
+                duration_minutes=90,
+                raw="Sunday January 5 - 1pm",
+            ),
+        ]
+        session_types = {datetime.datetime(2020, 1, 5, 13, 0): SessionType.DEEP_DIVE}
+
+        events = build_events(specs, preserve_order=True, session_types=session_types)
+
+        assert [event.session_type for event in events] == [None, SessionType.DEEP_DIVE]
 
     def test_build_events_sorts_by_start_without_event_rows(self):
         """Happy path: assigns IDs in chronological order when no event rows exist."""

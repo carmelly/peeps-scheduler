@@ -1,5 +1,6 @@
 import pytest
 from pydantic import ValidationError
+from peeps_scheduler.models import SessionType
 from peeps_scheduler.validation.file_schemas.attendance_json import (
     ActualAttendanceJsonSchema,
     RosterEntryJsonSchema,
@@ -361,6 +362,77 @@ class TestPeriodFileSchema:
             PeriodFileSchema.model_validate(data, context={"ctx": ctx})
 
         assert_error_for_model(e.value.errors(), "requester email")
+
+    def _one_event_data(self, session_types):
+        return period_data(
+            {
+                "responses": {
+                    "responses": [response_data()],
+                    "event_rows": [
+                        event_row_data({"Name": "Saturday January 4 - 1pm", "Event Duration": "90"})
+                    ],
+                },
+                "session_types": session_types,
+            }
+        )
+
+    def test_no_session_types_by_default(self, ctx):
+        schema = PeriodFileSchema.model_validate(period_data(), context={"ctx": ctx})
+
+        assert schema.session_types == {}
+
+    def test_session_types_are_keyed_by_event_start(self, ctx):
+        data = self._one_event_data({"Saturday January 4 - 1pm": "deep_dive"})
+
+        schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        start = parse_event_name("Saturday January 4 - 1pm", ctx.year, ctx.tz).start
+        assert schema.session_types == {start: SessionType.DEEP_DIVE}
+
+    def test_session_type_name_may_carry_a_duration(self, ctx):
+        data = self._one_event_data({"Saturday January 4 - 1pm to 2:30pm": "spotlight"})
+
+        schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        start = parse_event_name("Saturday January 4 - 1pm", ctx.year, ctx.tz).start
+        assert schema.session_types == {start: SessionType.SPOTLIGHT}
+
+    def test_unknown_session_type_raises(self, ctx):
+        data = self._one_event_data({"Saturday January 4 - 1pm": "workshop"})
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "'spotlight'")
+
+    def test_session_type_for_event_not_found_raises(self, ctx):
+        data = self._one_event_data({"Sunday January 5 - 2pm": "deep_dive"})
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "session type event not found")
+
+    def test_two_session_types_for_one_event_raises(self, ctx):
+        data = self._one_event_data(
+            {
+                "Saturday January 4 - 1pm": "deep_dive",
+                "Saturday January 4 - 1pm to 2:30pm": "spotlight",
+            }
+        )
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "duplicate events")
+
+    def test_session_types_not_a_map_raises(self, ctx):
+        data = self._one_event_data(["Saturday January 4 - 1pm"])
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "session_types")
 
     def test_cancelled_event_not_found_raises(self, ctx):
         data = period_data(

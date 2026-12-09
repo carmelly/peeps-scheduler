@@ -227,7 +227,7 @@ Row 8, Active: 'Yes' is not valid
 
 ### 3. Period Config (period_config.json)
 
-**Purpose**: Optional configuration for cancellations and partnership requests.
+**Purpose**: Optional configuration for cancellations, partnership requests, topics and the session type of each event.
 
 **Structure** (single file, optional):
 
@@ -245,9 +245,15 @@ Row 8, Active: 'Yes' is not valid
       "requester_email": "alice@example.com",
       "target_emails": ["bob@example.com"]
     }
-  ]
+  ],
+  "session_types": {
+    "Friday January 10th - 5pm to 6:30pm": "spotlight",
+    "Saturday January 18th - 4pm to 6pm": "deep_dive"
+  }
 }
 ```
+
+`session_types` maps an event name, written as in `cancelled_events`, to `spotlight` or `deep_dive`. The loader sets `Event.session_type` from it, and `save_period` writes it back, with the event name in the form the availability form uses. An event with no entry has `session_type` `None`: nothing assumes a type, and there is no period-level default. Nothing reads the type yet.
 
 **Validations**:
 
@@ -260,6 +266,8 @@ Row 8, Active: 'Yes' is not valid
 - Cancelled availability events must be in the member's original availability
 - Requester email cannot appear in target emails
 - Requester emails must be unique across requests
+- `session_types` must be a map; each value must be `spotlight` or `deep_dive`
+- Each `session_types` event must exist in extracted response events, and no event may appear twice
 
 **Error Examples**:
 
@@ -393,6 +401,7 @@ def load_period(paths, ctx):
             "cancelled_member_availability", []
         )
         payload["partnership_requests"] = period_config.get("partnership_requests", [])
+        payload["session_types"] = period_config.get("session_types", {})
 
     return PeriodFileSchema.model_validate(payload, context={"ctx": ctx})
 ```

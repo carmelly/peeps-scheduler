@@ -20,6 +20,11 @@ class SwitchPreference(Enum):
     SWITCH_IF_NEEDED = 3  # "Only if needed to fill a session"
 
 
+class SessionType(Enum):
+    SPOTLIGHT = "spotlight"
+    DEEP_DIVE = "deep_dive"
+
+
 class Peep:
     def __init__(self, **kwargs):
         self.id = kwargs.get("id")
@@ -127,6 +132,9 @@ class Event:
         self.duration_minutes = kwargs.get("duration_minutes") or constants.DEFAULT_EVENT_DURATION
 
         self.topic = kwargs.get("topic")
+
+        # None when the period does not say; nothing assumes a type.
+        self.session_type = kwargs.get("session_type")
 
         # Attendee lists are role-specific and managed via internal assignment methods.
         self._leaders = []

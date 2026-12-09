@@ -439,6 +439,8 @@ Handles two formats:
 
 `PeriodData.results_metrics` holds the run metrics of `results.json` that the file has (`None` for a hand-made schedule), and `save_period` writes them back.
 
+`Event.session_type` (`SessionType.SPOTLIGHT`, `SessionType.DEEP_DIVE` or `None`) is read from the `session_types` map of `period_config.json` by event name and written back by `save_period`. An event with no entry has no type. Nothing reads it yet. See `docs/validation/ARCHITECTURE.md`.
+
 `save_period` refuses, and writes nothing, when the folder holds `period_config.json`, `results.json` or `actual_attendance.json` that the data has no content for. It writes `responses.csv` with `Event:` rows, so each event keeps its id and an event that no member chose stays in the period. `Peep.responded_at` holds the time of the member's response (`None` without one), and `save_period` writes it back to the timestamp column. `Peep.role` holds the response's primary role, so `members.csv` gets that role for a member who answered with a different one.
 
 ---

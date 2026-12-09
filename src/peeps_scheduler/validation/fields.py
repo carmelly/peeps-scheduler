@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated
 from pydantic import AfterValidator, BeforeValidator, EmailStr, PositiveInt, StringConstraints
 from peeps_scheduler.constants import CLASS_CONFIG
-from peeps_scheduler.models import Role
+from peeps_scheduler.models import Role, SessionType
 from peeps_scheduler.validation.helpers import validate_unique
 from peeps_scheduler.validation.parsers import (
     EventSpec,
@@ -129,6 +129,22 @@ def validate_duration_minutes(v: int) -> int:
     return v
 
 
+def validate_session_type_keys(v, info):
+    """Turn a map of event name to session type into a map of event start to session type."""
+    if v is None:
+        return {}
+    if not isinstance(v, dict):
+        raise ValueError("session_types must be a map of event name to session type")
+    ctx = info.context["ctx"]
+    by_start = {}
+    for name, session_type in v.items():
+        start = parse_event_name(name, ctx.year, ctx.tz).start
+        if start in by_start:
+            raise ValueError(f"duplicate events in {info.field_name}")
+        by_start[start] = session_type
+    return by_start
+
+
 PersonNameStr = Annotated[
     str,
     StringConstraints(max_length=MAX_PERSON_NAME_LENGTH),
@@ -147,6 +163,11 @@ EventSpecList = Annotated[
     BeforeValidator(validate_and_parse_events),
     BeforeValidator(require_context),
     AfterValidator(validate_event_durations),
+]
+SessionTypeMap = Annotated[
+    dict[datetime, SessionType],
+    BeforeValidator(validate_session_type_keys),
+    BeforeValidator(require_context),
 ]
 RoleEnum = Annotated[Role, BeforeValidator(validate_role)]
 EventDateTime = Annotated[
