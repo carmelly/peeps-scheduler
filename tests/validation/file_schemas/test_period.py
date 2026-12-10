@@ -246,6 +246,21 @@ class TestPeriodFileSchema:
             PeriodFileSchema.model_validate(data, context={"ctx": ctx})
         assert_error_for_model(e.value.errors(), "topics missing")
 
+    def test_topics_before_any_response_are_valid(self, ctx):
+        """The form-build case: the topics are set, nobody has answered yet."""
+        data = period_data(
+            {
+                "responses": {"responses": []},
+                "events": ["Saturday January 4 - 1pm to 2:30pm"],
+                "topics": ["Spins"],
+            }
+        )
+
+        schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert schema.topics == ["Spins"]
+        assert len(schema.events) == 1
+
     def test_topics_with_column_valid(self, ctx):
         data = period_data(
             {

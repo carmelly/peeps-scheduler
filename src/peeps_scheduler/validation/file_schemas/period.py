@@ -187,7 +187,7 @@ class PeriodFileSchema(BaseModel):
         has_response_topics = any(
             response.deep_dive_topics for response in self.responses.responses
         )
-        if self.topics and not has_response_topics:
+        if self.topics and not has_response_topics and self.responses.responses:
             raise CrossFileError(
                 ["period_config.json", "responses.csv"],
                 "Deep Dive Topics missing from responses.csv",

@@ -268,7 +268,7 @@ Row 8, Active: 'Yes' is not valid
 
 `events` lists the offered events of the period, each with its end time, in the order the form shows them. The form builder reads it before the form goes out. When the key is present, the loader builds the events from it (the index is the event id) and each availability event must be in the list. When it is absent, the events come from the responses: from the `Event:` rows when the file has them, else from the availability answers in date order. `save_period` writes the key for every period and writes `responses.csv` without `Event:` rows.
 
-`session_types` maps an event name, written as in `cancelled_events`, to `spotlight` or `deep_dive`. The loader sets `Event.session_type` from it, and `save_period` writes it back, with the event name in the form the availability form uses. An event with no entry has `session_type` `None`: nothing assumes a type, and there is no period-level default. Nothing reads the type yet.
+`session_types` maps an event name, written as in `cancelled_events`, to `spotlight` or `deep_dive`. The loader sets `Event.session_type` from it, and `save_period` writes it back, with the event name in the form the availability form uses. An event with no entry has `session_type` `None`: nothing assumes a type, and there is no period-level default. The form builder reads it (a month with a deep dive has no Partnership Preference question); the scheduler does not yet.
 
 `future_topics` is the vote on future deep-dive topics that the form builder puts on the form: its `options`, with no commas (Sheets joins checkbox answers with commas), and `max_votes`, how many each member may pick. The scheduler does not read it.
 

@@ -7,6 +7,7 @@ from pathlib import Path
 import argcomplete
 from peeps_scheduler import constants, utils
 from peeps_scheduler.data_manager import get_data_manager
+from peeps_scheduler.form_spec import write_form_spec
 from peeps_scheduler.members import add_member_to_file
 from peeps_scheduler.period_io import FilePeriodLoader, FilePeriodSaver, PeriodLoader, PeriodSaver
 from peeps_scheduler.scheduler import Scheduler
@@ -42,6 +43,10 @@ def apply_results(period: str, loader: PeriodLoader, saver: PeriodSaver):
 def _file_store() -> tuple[FilePeriodLoader, FilePeriodSaver]:
     root = get_data_manager().get_original_data_path()
     return FilePeriodLoader(root), FilePeriodSaver(root)
+
+
+def _data_root() -> Path:
+    return get_data_manager().get_original_data_path()
 
 
 def main():
@@ -164,6 +169,26 @@ def main():
         help="Dry run without writing to file",
     )
 
+    # Build form command
+    build_form_parser = subparsers.add_parser("build-form", help="Build form_spec.json")
+    build_form_parser.add_argument(
+        "--period-folder",
+        required=True,
+        help="Period folder (e.g., 2026-06)",
+    )
+    build_form_parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output path (optional)",
+    )
+    build_form_parser.add_argument(
+        "--apps-script-dir",
+        type=Path,
+        default=Path("scripts/apps-script"),
+        help="Apps Script project directory; spec is also written there as form_spec.js when the folder exists",
+    )
+
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
 
@@ -204,6 +229,19 @@ def main():
             )
             print(report)
         except (FileNotFoundError, ValueError) as exc:
+            logging.error(str(exc))
+            sys.exit(1)
+    elif args.command == "build-form":
+        try:
+            path = write_form_spec(
+                args.period_folder,
+                FilePeriodLoader(_data_root()),
+                _data_root(),
+                out=args.out,
+                apps_script_dir=args.apps_script_dir,
+            )
+            print(path)
+        except (FileNotFoundError, ValueError, FileValidationError) as exc:
             logging.error(str(exc))
             sys.exit(1)
     else:

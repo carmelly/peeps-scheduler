@@ -43,7 +43,7 @@ The `main` branch provides a stable, single-user CLI workflow using CSV and JSON
 
 ## Usage
 
-The scheduler provides three main commands:
+The scheduler provides these main commands:
 
 ### 1. Run Scheduler
 
@@ -68,6 +68,16 @@ Create a summary of member availability:
 ```bash
 python main.py availability-report --data-folder peeps-data/2025-01
 ```
+
+### 4. Build the Availability Form
+
+Write the spec of the month's Google Form from `period_config.json` (`events`, `topics`, `future_topics`, `session_types`):
+
+```bash
+peeps-scheduler build-form --period-folder 2026-06
+```
+
+It writes `form_spec.json` into the period folder and, when `scripts/apps-script/` exists, `form_spec.js` next to the Apps Script that creates the form. See `scripts/apps-script/README.md`.
 
 For detailed workflow documentation, see `docs/architecture/baseline-v1-overview.md`.
 
