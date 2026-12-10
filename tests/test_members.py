@@ -63,7 +63,7 @@ def test_new_member_has_default_values():
         "Name": "Eve Evans",
         "Display Name": "Eve",
         "Email Address": "eve@example.com",
-        "Role": "Follower",
+        "Role": "follower",
         "Index": "2",
         "Priority": "0",
         "Total Attended": "0",
@@ -239,7 +239,7 @@ MEMBERS_TEXT_WITH_EVE = """\
 id,Name,Display Name,Email Address,Role,Index,Priority,Total Attended,Active,Date Joined
 7,Ann Aaron,Ann,ann7@example.com,Leader,0,5,0,TRUE,1/8/2020
 9,Bob Baker,Bob,bob9@example.com,Leader,1,2,0,TRUE,1/8/2020
-31,Eve Evans,Eve,eve@example.com,Follower,2,0,0,TRUE,11/14/2026
+31,Eve Evans,Eve,eve@example.com,follower,2,0,0,TRUE,11/14/2026
 30,Cid Cole,Cid,cid30@example.com,Leader,3,0,0,TRUE,1/8/2020
 12,Dee Dunn,Dee,dee12@example.com,Leader,4,0,0,TRUE,1/8/2020
 """
@@ -285,7 +285,7 @@ def test_dry_run_reports_the_change_and_writes_nothing(tmp_path):
     assert path.read_bytes() == before
     assert report == (
         f"Dry run, nothing written. Would add to {path}:\n"
-        '  id 31  index 2  Eve Evans  Follower  display "Eve"\n'
+        '  id 31  index 2  Eve Evans  follower  display "Eve"\n'
         "Renumbered: 2 existing row(s) shifted down"
     )
 
@@ -300,7 +300,7 @@ def test_report_lists_the_new_member_the_renamed_display_names_and_the_shift(tmp
 
     assert report == (
         f"Added to {path}:\n"
-        '  id 31  index 2  Alex Kim  Follower  display "Alex K."\n'
+        '  id 31  index 2  Alex Kim  follower  display "Alex K."\n'
         "Display names changed:\n"
         '  id 30  "Alex" -> "Alex M."\n'
         "Renumbered: 2 existing row(s) shifted down"
@@ -314,7 +314,7 @@ def test_report_marks_a_guest_and_reports_no_shift_at_the_end_of_the_file(tmp_pa
     report = add_to_file(path, guest=True, email=None)
 
     assert report == (
-        f'Added to {path}:\n  id 31  index 4  Eve Evans  Follower  guest  display "Eve"'
+        f'Added to {path}:\n  id 31  index 4  Eve Evans  follower  guest  display "Eve"'
     )
 
 

@@ -68,7 +68,7 @@ def add_member_to_rows(
         "Name": name,
         "Display Name": display_name,
         "Email Address": email or "",
-        "Role": role,
+        "Role": role.lower(),
         "Index": "0",
         "Priority": "0",
         "Total Attended": "0",
