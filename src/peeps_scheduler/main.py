@@ -189,6 +189,12 @@ def main():
         help="Apps Script project directory; spec is also written there as form_spec.js when the folder exists",
     )
 
+    build_form_parser.add_argument(
+        "--sheet-id",
+        default=None,
+        help="Destination Sheet id, instead of the one in form_defaults.json (for a test run)",
+    )
+
     argcomplete.autocomplete(parser)
     args = parser.parse_args()
 
@@ -239,6 +245,7 @@ def main():
                 _data_root(),
                 out=args.out,
                 apps_script_dir=args.apps_script_dir,
+                sheet_id=args.sheet_id,
             )
             print(path)
         except (FileNotFoundError, ValueError, FileValidationError) as exc:

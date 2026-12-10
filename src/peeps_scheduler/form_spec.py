@@ -36,14 +36,7 @@ def build_form_spec(data: PeriodData, period: str, destination_sheet_id: str) ->
     }
 
 
-def write_form_spec(
-    period: str,
-    loader: PeriodLoader,
-    data_root: Path,
-    out: Path | None = None,
-    apps_script_dir: Path | None = None,
-) -> Path:
-    """Load the period, build its spec and write it; return the written path."""
+def _default_sheet_id(data_root: Path) -> str:
     defaults_file = data_root / FORM_DEFAULTS_FILE
     if not defaults_file.exists():
         raise FileNotFoundError(
@@ -53,9 +46,26 @@ def write_form_spec(
     defaults = json.loads(defaults_file.read_text(encoding="utf-8"))
     if "destination_sheet_id" not in defaults:
         raise ValueError(f"{FORM_DEFAULTS_FILE} at {defaults_file} has no destination_sheet_id")
+    return defaults["destination_sheet_id"]
+
+
+def write_form_spec(
+    period: str,
+    loader: PeriodLoader,
+    data_root: Path,
+    out: Path | None = None,
+    apps_script_dir: Path | None = None,
+    sheet_id: str | None = None,
+) -> Path:
+    """Load the period, build its spec and write it; return the written path.
+
+    `sheet_id` replaces the destination Sheet of form_defaults.json, for a test run.
+    """
+    if sheet_id is None:
+        sheet_id = _default_sheet_id(data_root)
 
     data = loader.load(period, require_responses=False)
-    spec = build_form_spec(data, period, defaults["destination_sheet_id"])
+    spec = build_form_spec(data, period, sheet_id)
 
     if out is None:
         out = data_root / period / FORM_SPEC_FILE

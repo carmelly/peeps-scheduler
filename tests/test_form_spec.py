@@ -157,6 +157,15 @@ class TestWriteFormSpec:
         with pytest.raises(FileNotFoundError, match=r"form_defaults.json .* destination_sheet_id"):
             write_form_spec("2026-06", FilePeriodLoader(data_root), data_root)
 
+    def test_sheet_id_argument_replaces_the_default_and_needs_no_defaults_file(self, data_root):
+        (data_root / "form_defaults.json").unlink()
+
+        written = write_form_spec(
+            "2026-06", FilePeriodLoader(data_root), data_root, sheet_id="test-sheet"
+        )
+
+        assert json.loads(written.read_text())["destinationSheetId"] == "test-sheet"
+
     def test_defaults_without_the_sheet_id_raise(self, data_root):
         (data_root / "form_defaults.json").write_text(json.dumps({}))
 
@@ -168,8 +177,8 @@ class TestBuildFormCommand:
     def test_build_form_routes_to_write_form_spec(self, monkeypatch, data_root, capsys):
         calls = []
 
-        def fake_write(period, loader, root, out=None, apps_script_dir=None):
-            calls.append((period, root, out, apps_script_dir))
+        def fake_write(period, loader, root, out=None, apps_script_dir=None, sheet_id=None):
+            calls.append((period, root, out, apps_script_dir, sheet_id))
             return root / period / "form_spec.json"
 
         monkeypatch.setattr(main_module, "write_form_spec", fake_write)
@@ -180,5 +189,23 @@ class TestBuildFormCommand:
 
         main_module.main()
 
-        assert calls == [("2026-06", data_root, None, Path("scripts/apps-script"))]
+        assert calls == [("2026-06", data_root, None, Path("scripts/apps-script"), None)]
         assert "form_spec.json" in capsys.readouterr().out
+
+    def test_build_form_passes_the_sheet_id_option(self, monkeypatch, data_root):
+        calls = []
+
+        def fake_write(period, loader, root, out=None, apps_script_dir=None, sheet_id=None):
+            calls.append(sheet_id)
+            return root / period / "form_spec.json"
+
+        monkeypatch.setattr(main_module, "write_form_spec", fake_write)
+        monkeypatch.setattr(main_module, "_data_root", lambda: data_root, raising=False)
+        monkeypatch.setattr(
+            "sys.argv",
+            ["peeps-scheduler", "build-form", "--period-folder", "2026-06", "--sheet-id", "abc"],
+        )
+
+        main_module.main()
+
+        assert calls == ["abc"]
