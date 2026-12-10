@@ -1,19 +1,57 @@
 """Validation error handling and wrapping."""
 
+import functools
 from pydantic import ValidationError
 
 MAX_ERRORS_DISPLAYED = 10
 
 
-class FileValidationError(Exception):
-    """Wraps Pydantic ValidationError with file context."""
+class CrossFileError(ValueError):
+    """A check that compares several files failed; `files` names them."""
 
-    def __init__(self, file_path: str, validation_error: ValidationError):
+    def __init__(self, files: list[str], message: str):
+        super().__init__(message)
+        self.files = list(files)
+
+
+def in_files(*files: str):
+    """Decorate a cross-file check so its ValueError names the files it compares."""
+
+    def decorator(check):
+        @functools.wraps(check)
+        def wrapper(*args, **kwargs):
+            try:
+                return check(*args, **kwargs)
+            except CrossFileError:
+                raise
+            except ValueError as exc:
+                raise CrossFileError(list(files), str(exc)) from exc
+
+        return wrapper
+
+    return decorator
+
+
+class FileValidationError(Exception):
+    """Wraps Pydantic ValidationError with file context.
+
+    `errors` limits the report to the errors of the named file or files.
+    """
+
+    def __init__(
+        self,
+        file_path: str,
+        validation_error: ValidationError,
+        errors: list[dict] | None = None,
+    ):
         self.file_path = file_path
         self.validation_error = validation_error
+        self._errors = errors
 
     def errors(self) -> list[dict]:
         """Return structured access to errors in Pydantic format."""
+        if self._errors is not None:
+            return self._errors
         return self.validation_error.errors()
 
     def __str__(self) -> str:

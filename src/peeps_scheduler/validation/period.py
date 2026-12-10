@@ -27,7 +27,11 @@ from peeps_scheduler.validation.builders import (
     build_peeps,
     build_results_events,
 )
-from peeps_scheduler.validation.errors import FileValidationError
+from peeps_scheduler.validation.errors import (
+    CrossFileError,
+    FileValidationError,
+    MultiFileValidationError,
+)
 from peeps_scheduler.validation.fields import ValidationContext
 from peeps_scheduler.validation.file_schemas.period import PeriodFileSchema
 
@@ -79,8 +83,7 @@ def load_and_validate_period(
     try:
         period_schema = PeriodFileSchema.model_validate(raw, context={"ctx": ctx})
     except ValidationError as exc:
-        file_path = _infer_validation_file(exc, Path(period_path))
-        raise FileValidationError(str(file_path), exc) from exc
+        raise period_validation_error(exc, Path(period_path)) from exc
     period_data = to_period_data(period_schema, year)
     period_name = Path(period_path).name
     _warn_over_cap(period_name, "results.json", period_data.results_events)
@@ -100,26 +103,45 @@ def _warn_over_cap(period_name: str, file_name: str, events: list[Event]) -> Non
                 )
 
 
-def _infer_validation_file(error: ValidationError, period_dir: Path) -> Path:
-    fields = set()
+_FILE_OF_FIELD = {
+    "members": "members.csv",
+    "responses": "responses.csv",
+    "results": "results.json",
+    "attendance": "actual_attendance.json",
+    "cancelled_events": "period_config.json",
+    "cancelled_member_availability": "period_config.json",
+    "partnership_requests": "period_config.json",
+    "topics": "period_config.json",
+    "session_types": "period_config.json",
+}
+
+
+def _files_of_error(error: dict) -> tuple[str, ...]:
+    """Name the files an error comes from; empty when it cannot tell."""
+    cross_file = (error.get("ctx") or {}).get("error")
+    if isinstance(cross_file, CrossFileError):
+        return tuple(cross_file.files)
+    loc = error.get("loc") or ()
+    file_name = _FILE_OF_FIELD.get(loc[0]) if loc else None
+    return (file_name,) if file_name else ()
+
+
+def period_validation_error(
+    error: ValidationError, period_dir: Path
+) -> FileValidationError | MultiFileValidationError:
+    """Group the errors by the files they name; one group is a FileValidationError."""
+    errors_by_files: dict[tuple[str, ...], list[dict]] = {}
     for err in error.errors():
-        loc = err.get("loc") or ()
-        fields.add(loc[0] if loc else None)
-    if len(fields) == 1:
-        field = next(iter(fields))
-        if field == "members":
-            return period_dir / "members.csv"
-        if field == "responses":
-            return period_dir / "responses.csv"
-        if field in {
-            "cancelled_events",
-            "cancelled_member_availability",
-            "partnership_requests",
-            "topics",
-            "session_types",
-        }:
-            return period_dir / "period_config.json"
-    return period_dir / "period_config.json"
+        errors_by_files.setdefault(_files_of_error(err), []).append(err)
+    file_errors = [
+        FileValidationError(
+            ", ".join(str(period_dir / name) for name in names) or str(period_dir),
+            error,
+            errors=errors,
+        )
+        for names, errors in errors_by_files.items()
+    ]
+    return file_errors[0] if len(file_errors) == 1 else MultiFileValidationError(file_errors)
 
 
 def load_period_files(

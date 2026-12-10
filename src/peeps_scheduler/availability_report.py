@@ -5,12 +5,11 @@ from pydantic import ValidationError
 from peeps_scheduler.constants import DATE_FORMAT, DEFAULT_TIMEZONE
 from peeps_scheduler.data_manager import get_data_manager
 from peeps_scheduler.models import SwitchPreference
-from peeps_scheduler.validation.errors import FileValidationError
 from peeps_scheduler.validation.fields import ValidationContext
 from peeps_scheduler.validation.file_schemas.period import PeriodFileSchema
 from peeps_scheduler.validation.helpers import normalize_email_for_match
 from peeps_scheduler.validation.parsers import parse_event_name
-from peeps_scheduler.validation.period import _infer_validation_file, load_period_files
+from peeps_scheduler.validation.period import load_period_files, period_validation_error
 
 
 def _load_period_schema(period_path: Path, year: int) -> PeriodFileSchema:
@@ -19,8 +18,7 @@ def _load_period_schema(period_path: Path, year: int) -> PeriodFileSchema:
     try:
         return PeriodFileSchema.model_validate(raw, context={"ctx": ctx})
     except ValidationError as exc:
-        file_path = _infer_validation_file(exc, Path(period_path))
-        raise FileValidationError(str(file_path), exc) from exc
+        raise period_validation_error(exc, Path(period_path)) from exc
 
 
 def parse_availability(period_schema: PeriodFileSchema):

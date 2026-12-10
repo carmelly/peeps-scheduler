@@ -1,6 +1,7 @@
 import logging
 import re
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from peeps_scheduler.validation.errors import CrossFileError, in_files
 from peeps_scheduler.validation.fields import EmailAddressStr, EventSpecList, SessionTypeMap
 from peeps_scheduler.validation.file_schemas.attendance_json import (
     ActualAttendanceJsonSchema,
@@ -106,7 +107,10 @@ class PeriodFileSchema(BaseModel):
             for event in self.attendance.valid_events:
                 roster_entries.extend(event.attendees)
 
-        validate_roster_entries(member_by_id, roster_entries)
+        roster_files = ["members.csv"]
+        roster_files += ["results.json"] if self.results else []
+        roster_files += ["actual_attendance.json"] if self.attendance else []
+        in_files(*roster_files)(validate_roster_entries)(member_by_id, roster_entries)
         validate_partnerships(member_emails, self.partnership_requests)
         validate_cancellations(
             event_starts,
@@ -125,9 +129,14 @@ class PeriodFileSchema(BaseModel):
             response.deep_dive_topics for response in self.responses.responses
         )
         if self.topics and not has_response_topics:
-            raise ValueError("Deep Dive Topics missing from responses.csv")
+            raise CrossFileError(
+                ["period_config.json", "responses.csv"],
+                "Deep Dive Topics missing from responses.csv",
+            )
         if has_response_topics and not self.topics:
-            raise ValueError("topics missing from period_config.json")
+            raise CrossFileError(
+                ["period_config.json", "responses.csv"], "topics missing from period_config.json"
+            )
         filter_response_topics(self.responses.responses, self.topics)
         validate_event_references(
             event_starts,
@@ -138,6 +147,7 @@ class PeriodFileSchema(BaseModel):
         return self
 
 
+@in_files("responses.csv", "members.csv")
 def validate_response_members(
     member_rows: list[MemberCsvRowSchema],
     responses: list[ResponseCsvRowSchema],
@@ -184,6 +194,7 @@ def validate_roster_entries(
         raise ValueError(f"display name mismatch for roster id(s): {sorted(set(name_mismatches))}")
 
 
+@in_files("period_config.json", "members.csv")
 def validate_partnerships(
     member_emails: set[str],
     partnerships: list[PartnershipRequestJsonSchema] | None,
@@ -223,6 +234,7 @@ def _topic_lookup(topics: list[str]) -> dict[str, str]:
     return lookup
 
 
+@in_files("period_config.json", "responses.csv")
 def validate_session_types(event_starts: set, session_types: dict) -> None:
     """Ensure each session type names an event that the responses offer."""
     if not session_types:
@@ -234,6 +246,7 @@ def validate_session_types(event_starts: set, session_types: dict) -> None:
         raise ValueError(f"session type event not found: {missing}")
 
 
+@in_files("period_config.json")
 def validate_topics(topics: list[str] | None) -> None:
     """Ensure topics are non-empty strings with no normalized duplicates."""
     if not topics:
@@ -271,6 +284,7 @@ def filter_response_topics(responses: list, topics: list[str] | None) -> None:
         response.deep_dive_topics = filtered
 
 
+@in_files("period_config.json", "responses.csv", "members.csv")
 def validate_cancellations(
     event_starts: set,
     member_emails: set[str],
@@ -324,6 +338,7 @@ def validate_cancellations(
                 )
 
 
+@in_files("responses.csv", "results.json")
 def validate_event_references(
     event_starts: set,
     results: ResultsJsonSchema | None,

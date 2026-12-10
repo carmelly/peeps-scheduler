@@ -105,6 +105,14 @@ Each Pydantic error dict contains:
 - **type**: Error code
 - **input**: The invalid value (when available)
 
+### Naming the Failing Files
+
+`load_and_validate_period` validates the whole period as one schema, then names the files behind each error (`period_validation_error` in `validation/period.py`):
+
+- A field error names the file of its top-level field: `members` is `members.csv`, `responses` is `responses.csv`, `results` is `results.json`, `attendance` is `actual_attendance.json`, and the config fields are `period_config.json`.
+- A cross-file check names the files it compares. Each check in `validation/file_schemas/period.py` carries them through `in_files(...)`, which raises `CrossFileError` (a `ValueError`). The roster check names only the roster files that exist (`results.json`, `actual_attendance.json`). An error with no known file names the period folder.
+- One failing group raises `FileValidationError`. Its `file_path` lists the files, comma-separated, for a cross-file error. Several groups raise `MultiFileValidationError`, which lists each group. Callers that catch validation errors catch both.
+
 ---
 
 ## Schema Design by File Type
