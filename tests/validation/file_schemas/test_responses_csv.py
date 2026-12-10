@@ -28,6 +28,19 @@ class TestResponseCsvRowSchema:
         assert isinstance(schema.availability[0], EventSpec)
         assert schema.min_interval_days == 0
 
+    def test_max_sessions_answer_for_no_availability_reads_as_zero(self, ctx):
+        row = response_data({"Max Sessions": "N/A (no availability)", "Availability": ""})
+
+        schema = ResponseCsvRowSchema.model_validate(row, context={"ctx": ctx})
+
+        assert schema.max_sessions == 0
+
+    def test_max_sessions_rejects_other_text(self, ctx):
+        row = response_data({"Max Sessions": "N/A"})
+
+        with pytest.raises(ValidationError):
+            ResponseCsvRowSchema.model_validate(row, context={"ctx": ctx})
+
     def test_valid_optional_fields_missing(self, ctx):
         row = response_data()
         del row["Display Name"]

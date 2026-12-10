@@ -101,6 +101,15 @@ function dumpItem_(item) {
       dumped.options = list.getChoices().map((c) => c.getValue());
       break;
     }
+    case FormApp.ItemType.SCALE: {
+      const scale = item.asScaleItem();
+      dumped.type = "scale";
+      dumped.required = scale.isRequired();
+      for (let step = scale.getLowerBound(); step <= scale.getUpperBound(); step++) {
+        dumped.options.push(String(step));
+      }
+      break;
+    }
     case FormApp.ItemType.CHECKBOX: {
       const box = item.asCheckboxItem();
       dumped.type = "checkbox";

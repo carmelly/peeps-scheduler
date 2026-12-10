@@ -12,7 +12,7 @@ FORM_SPEC_FILE = "form_spec.json"
 FORM_DESCRIPTION = (
     "This form collects your availability for Novice Peeps™ sessions. "
     "Our scheduling tool will create the best lineup possible, aiming to include as many "
-    "people as possible while rotating spots fairly.\n"
+    "people as possible while rotating spots fairly.\n\n"
     "As always, please submit this form even if you have no availability. "
     "This keeps you active in our system and increases your priority for future months."
 )

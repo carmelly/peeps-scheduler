@@ -41,7 +41,10 @@ AVAILABILITY_HELP = (
 SPACING_HELP = (
     "If you're selected for multiple sessions, what's the closest spacing you're comfortable with?"
 )
-DEEP_DIVE_TOPICS_HELP = "Choose the topics you are most interested in."
+DEEP_DIVE_TOPICS_HELP = (
+    "Choose the topics you are most interested in learning this month. "
+    "Your votes help choose the topic of each session you are scheduled in."
+)
 PARTNERSHIP_HELP = (
     "If you'd like to be scheduled with a specific partner, enter their name below "
     "(otherwise leave blank). We'll do our best to pair you at least once per month, "
@@ -140,18 +143,6 @@ def build_form_items(data: PeriodData) -> list[FormItem]:
         )
     )
 
-    if len(data.events) > 1:
-        max_sessions_options = tuple(str(i) for i in range(len(data.events) + 1))
-        items.append(
-            FormItem(
-                title="Max Sessions",
-                kind="dropdown",
-                options=max_sessions_options,
-                required=True,
-                help_text=MAX_SESSIONS_HELP,
-            )
-        )
-
     availability_options = tuple(event_name(event, with_end=True) for event in data.events)
     items.append(
         FormItem(
@@ -162,6 +153,21 @@ def build_form_items(data: PeriodData) -> list[FormItem]:
             help_text=AVAILABILITY_HELP,
         )
     )
+
+    if len(data.events) > 1:
+        max_sessions_options = (
+            NO_AVAILABILITY_TEXT,
+            *(str(i) for i in range(1, len(data.events) + 1)),
+        )
+        items.append(
+            FormItem(
+                title="Max Sessions",
+                kind="radio",
+                options=max_sessions_options,
+                required=True,
+                help_text=MAX_SESSIONS_HELP,
+            )
+        )
 
     spacing_options = _spacing_options(data)
     if spacing_options:

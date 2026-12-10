@@ -73,15 +73,15 @@ class TestBuildFormSpec:
             "Name",
             "Primary Role",
             "Secondary Role",
-            "Max Sessions",
             "Availability",
+            "Max Sessions",
             "Session Spacing Preference",
             "Deep Dive Topics",
             "Future Topic Suggestions",
             "Questions or Comments",
         ]
         by_title = {item["title"]: item for item in spec["items"]}
-        assert by_title["Max Sessions"]["options"] == ["0", "1", "2", "3", "4"]
+        assert by_title["Max Sessions"]["options"] == ["N/A (no availability)", "1", "2", "3", "4"]
         assert by_title["Deep Dive Topics"]["options"] == ["Spins", "Musicality (timing, phrasing)"]
 
 
@@ -90,6 +90,7 @@ class TestFormDescription:
         spec = build_form_spec(replace(period, future_topics=None), "2026-06", "sheet-123")
 
         assert "Leilani" not in spec["description"]
+        assert "fairly.\n\nAs always" in spec["description"]
         assert "submit this form even if you have no availability" in spec["description"]
         assert "vote" not in spec["description"]
 

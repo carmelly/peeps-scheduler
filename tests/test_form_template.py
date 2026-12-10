@@ -47,8 +47,8 @@ class TestBaseItems:
             "Name",
             "Primary Role",
             "Secondary Role",
-            "Max Sessions",
             "Availability",
+            "Max Sessions",
             "Partnership Preference",
             "Future Topic Suggestions",
             "Questions or Comments",
@@ -131,6 +131,14 @@ class TestBaseItems:
         )
         assert "Assume two hours maximum class time" in item(items, "Availability").help_text
         assert "No availability this month?" in item(items, "Availability").help_text
+
+    def test_deep_dive_topics_help_says_the_votes_are_for_this_months_sessions(self, period):
+        items = build_form_items(replace(period, topics=["Spins"]))
+
+        assert item(items, "Deep Dive Topics").help_text == (
+            "Choose the topics you are most interested in learning this month. "
+            "Your votes help choose the topic of each session you are scheduled in."
+        )
         assert item(items, "Max Sessions").help_text == (
             "How many times would you like to attend within this time period if there is space?"
         )
@@ -150,10 +158,15 @@ class TestConditionalItems:
 
         max_sessions = item(items, "Max Sessions")
         assert (max_sessions.kind, max_sessions.options, max_sessions.required) == (
-            "dropdown",
-            ("0", "1", "2", "3"),
+            "radio",
+            ("N/A (no availability)", "1", "2", "3"),
             True,
         )
+
+    def test_max_sessions_never_offers_more_than_the_events(self, period):
+        two = build_form_items(period)
+
+        assert item(two, "Max Sessions").options == ("N/A (no availability)", "1", "2")
 
     def test_one_event_has_no_max_sessions_and_no_spacing(self, period):
         one = replace(period, events=period.events[:1])
