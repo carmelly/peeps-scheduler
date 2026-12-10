@@ -257,11 +257,20 @@ Row 8, Active: 'Yes' is not valid
   "session_types": {
     "Friday January 10th - 5pm to 6:30pm": "spotlight",
     "Saturday January 18th - 4pm to 6pm": "deep_dive"
+  },
+  "events": ["Friday January 10th - 5pm to 6:30pm", "Saturday January 18th - 4pm to 6pm"],
+  "future_topics": {
+    "options": ["Dips and weight-supported moves", "Paneling vs contra body"],
+    "max_votes": 2
   }
 }
 ```
 
+`events` lists the offered events of the period, each with its end time, in the order the form shows them. The form builder reads it before the form goes out. When the key is present, the loader builds the events from it (the index is the event id) and each availability event must be in the list. When it is absent, the events come from the responses: from the `Event:` rows when the file has them, else from the availability answers in date order. `save_period` writes the key for every period and writes `responses.csv` without `Event:` rows.
+
 `session_types` maps an event name, written as in `cancelled_events`, to `spotlight` or `deep_dive`. The loader sets `Event.session_type` from it, and `save_period` writes it back, with the event name in the form the availability form uses. An event with no entry has `session_type` `None`: nothing assumes a type, and there is no period-level default. Nothing reads the type yet.
+
+`future_topics` is the vote on future deep-dive topics that the form builder puts on the form: its `options`, with no commas (Sheets joins checkbox answers with commas), and `max_votes`, how many each member may pick. The scheduler does not read it.
 
 **Validations**:
 
@@ -275,7 +284,10 @@ Row 8, Active: 'Yes' is not valid
 - Requester email cannot appear in target emails
 - Requester emails must be unique across requests
 - `session_types` must be a map; each value must be `spotlight` or `deep_dive`
-- Each `session_types` event must exist in extracted response events, and no event may appear twice
+- Each `session_types` event must exist in the offered events, and no event may appear twice
+- Each `events` entry must give the end time, and no event may appear twice
+- Each availability event of a response must be in `events` when the key is present
+- `future_topics.options` must have at least one entry, no commas and no duplicate after normalization; `max_votes` must be between 1 and the option count
 
 **Error Examples**:
 

@@ -813,3 +813,11 @@ class PartnershipRequest:
 
     requester: Peep
     target_peeps: list[Peep]
+
+
+@dataclass(frozen=True)
+class FutureTopics:
+    """The vote on future deep-dive topics: the options and how many each member may pick."""
+
+    options: list[str]
+    max_votes: int

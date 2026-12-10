@@ -434,6 +434,103 @@ class TestPeriodFileSchema:
 
         assert_error_for_model(e.value.errors(), "session_types")
 
+    def _config_events_data(self, events, availability="Saturday January 4 - 1pm"):
+        return period_data(
+            {
+                "responses": {"responses": [response_data({"Availability": availability})]},
+                "events": events,
+            }
+        )
+
+    def test_events_from_config_are_the_offered_events(self, ctx):
+        data = self._config_events_data(
+            ["Saturday January 4th - 1pm to 2:30pm", "Sunday January 5th - 2pm to 4pm"]
+        )
+
+        schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        starts = [parse_event_name(name, ctx.year, ctx.tz).start for name in data["events"]]
+        assert [event.start for event in schema.events] == starts
+        assert [event.duration_minutes for event in schema.events] == [90, 120]
+
+    def test_events_default_to_the_response_events(self, ctx):
+        schema = PeriodFileSchema.model_validate(period_data(), context={"ctx": ctx})
+
+        assert schema.events == schema.responses.events
+        assert len(schema.events) == 1
+
+    def test_event_without_end_time_raises(self, ctx):
+        data = self._config_events_data(["Saturday January 4 - 1pm"])
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "events must give the end time")
+
+    def test_duplicate_events_raise(self, ctx):
+        data = self._config_events_data(
+            ["Saturday January 4 - 1pm to 2:30pm", "Saturday January 4th - 1pm to 3pm"]
+        )
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "duplicate events")
+
+    def test_availability_event_not_offered_raises(self, ctx):
+        data = self._config_events_data(
+            ["Saturday January 4 - 1pm to 2:30pm"], availability="Sunday January 5 - 2pm"
+        )
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), "availability event not offered")
+
+    def test_session_type_may_name_a_config_event_nobody_chose(self, ctx):
+        data = self._config_events_data(
+            ["Saturday January 4 - 1pm to 2:30pm", "Sunday January 5 - 2pm to 4pm"]
+        )
+        data["session_types"] = {"Sunday January 5 - 2pm": "deep_dive"}
+
+        schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        start = parse_event_name("Sunday January 5 - 2pm", ctx.year, ctx.tz).start
+        assert schema.session_types == {start: SessionType.DEEP_DIVE}
+
+    def test_future_topics_parse(self, ctx):
+        data = period_data(
+            {"future_topics": {"options": ["Spins", "Musicality (phrasing)"], "max_votes": 2}}
+        )
+
+        schema = PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert schema.future_topics.options == ["Spins", "Musicality (phrasing)"]
+        assert schema.future_topics.max_votes == 2
+
+    def test_no_future_topics_by_default(self, ctx):
+        schema = PeriodFileSchema.model_validate(period_data(), context={"ctx": ctx})
+
+        assert schema.future_topics is None
+
+    @pytest.mark.parametrize(
+        "future_topics,message",
+        [
+            ({"options": ["Spins, turns", "Dips"], "max_votes": 1}, "no commas"),
+            ({"options": ["Spins", "spins"], "max_votes": 1}, "duplicate"),
+            ({"options": [], "max_votes": 1}, "at least one option"),
+            ({"options": ["Spins", "Dips"], "max_votes": 3}, "max_votes"),
+            ({"options": ["Spins", "Dips"], "max_votes": 0}, "max_votes"),
+        ],
+    )
+    def test_invalid_future_topics_raise(self, ctx, future_topics, message):
+        data = period_data({"future_topics": future_topics})
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert_error_for_model(e.value.errors(), message)
+
     def test_cancelled_event_not_found_raises(self, ctx):
         data = period_data(
             {
