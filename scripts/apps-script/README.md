@@ -22,6 +22,6 @@ An Apps Script project that creates the monthly availability form from a spec. `
 2. From the repository root: `peeps-scheduler build-form --period-folder <YYYY-MM>`.
 3. `cd scripts/apps-script`, then `clasp push`.
 4. In the editor, run `buildForm()`. The log shows the published and the edit URL.
-5. Open the form once and check the email collection setting, the vote cap and the Sheet link.
+5. Open the form once. In Settings, then Responses, set "Send responders a copy of their response" to Always; Apps Script has no method for it. The script already sets email collection to "Responder input" and allows response editing. Check the vote cap and the Sheet link too.
 
-If clasp cannot log in (its default OAuth client stops on 2027-03-01), paste the content of `form_spec.js` into the editor as a file of the same name instead of `clasp push`.
+If clasp cannot log in (its default OAuth client stops on 2027-03-01), paste the content of `form_spec.js` into the editor as a new script file named `form_spec` instead of `clasp push`. Replace `form_builder` too when it changed.

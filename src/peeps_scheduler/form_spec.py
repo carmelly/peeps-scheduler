@@ -44,6 +44,7 @@ def build_form_spec(data: PeriodData, period: str, destination_sheet_id: str) ->
         "title": title,
         "description": description,
         "collectEmail": True,
+        "allowResponseEdits": True,
         "destinationSheetId": destination_sheet_id,
         "items": items,
     }

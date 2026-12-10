@@ -12,6 +12,7 @@ function buildForm() {
   const form = FormApp.create(spec.title);
   form.setDescription(spec.description);
   form.setCollectEmail(spec.collectEmail);
+  form.setAllowResponseEdits(spec.allowResponseEdits);
   spec.items.forEach((item) => addItem_(form, item));
   if (spec.destinationSheetId) {
     form.setDestination(FormApp.DestinationType.SPREADSHEET, spec.destinationSheetId);

@@ -43,6 +43,7 @@ class TestBuildFormSpec:
         assert isinstance(spec["description"], str)
         assert spec["description"]
         assert spec["collectEmail"] is True
+        assert spec["allowResponseEdits"] is True
         assert spec["destinationSheetId"] == "sheet-123"
 
     def test_items_are_plain_data_with_fixed_keys(self, period):
