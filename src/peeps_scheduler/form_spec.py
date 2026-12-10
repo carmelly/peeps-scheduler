@@ -9,7 +9,17 @@ from peeps_scheduler.validation.period import PeriodData
 
 FORM_DEFAULTS_FILE = "form_defaults.json"
 FORM_SPEC_FILE = "form_spec.json"
-FORM_DESCRIPTION = "Please complete your availability for the upcoming Peeps events."
+FORM_DESCRIPTION = (
+    "This form collects your availability for Novice Peeps™ sessions. "
+    "Our scheduling tool will create the best lineup possible, aiming to include as many "
+    "people as possible while rotating spots fairly.\n"
+    "As always, please submit this form even if you have no availability. "
+    "This keeps you active in our system and increases your priority for future months."
+)
+VOTE_NOTE = (
+    "NOTE: This form also includes a vote on future deep-dive topics. "
+    "Please vote even if you have no availability."
+)
 
 
 def build_form_spec(data: PeriodData, period: str, destination_sheet_id: str) -> dict:
@@ -27,9 +37,12 @@ def build_form_spec(data: PeriodData, period: str, destination_sheet_id: str) ->
         }
         for item in build_form_items(data)
     ]
+    description = FORM_DESCRIPTION
+    if data.future_topics:
+        description += "\n\n" + VOTE_NOTE
     return {
         "title": title,
-        "description": FORM_DESCRIPTION,
+        "description": description,
         "collectEmail": True,
         "destinationSheetId": destination_sheet_id,
         "items": items,

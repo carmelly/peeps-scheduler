@@ -49,7 +49,6 @@ class TestBaseItems:
             "Secondary Role",
             "Max Sessions",
             "Availability",
-            "Session Spacing Preference",
             "Partnership Preference",
             "Future Topic Suggestions",
             "Questions or Comments",
@@ -65,9 +64,13 @@ class TestBaseItems:
     def test_name_and_roles(self, period):
         items = build_form_items(period)
 
-        assert item(items, "Name") == FormItem(title="Name", kind="text", required=True)
-        assert item(items, "Primary Role") == FormItem(
-            title="Primary Role", kind="radio", options=("Leader", "Follower"), required=True
+        name = item(items, "Name")
+        assert (name.kind, name.required) == ("text", True)
+        primary = item(items, "Primary Role")
+        assert (primary.kind, primary.options, primary.required) == (
+            "radio",
+            ("Leader", "Follower"),
+            True,
         )
         secondary = item(items, "Secondary Role")
         assert secondary.kind == "radio"
@@ -85,16 +88,52 @@ class TestBaseItems:
             "Saturday June 13 - 4pm to 5:30pm",
         )
 
-    def test_free_text_questions_are_optional_paragraphs(self, period):
+    def test_free_text_questions_are_optional(self, period):
         items = build_form_items(period)
 
-        for title in (
-            "Partnership Preference",
-            "Future Topic Suggestions",
-            "Questions or Comments",
-        ):
-            assert item(items, title).kind == "paragraph", title
+        kinds = {
+            "Partnership Preference": "text",
+            "Future Topic Suggestions": "paragraph",
+            "Questions or Comments": "paragraph",
+        }
+        for title, kind in kinds.items():
+            assert item(items, title).kind == kind, title
             assert item(items, title).required is False, title
+
+    def test_every_question_has_help_text(self, period, event_factory):
+        events = [
+            event_factory(id=i, date=datetime(2026, 6, d, 16, 0), duration_minutes=90)
+            for i, d in enumerate((5, 6, 13, 27))
+        ]
+        everything = replace(
+            period,
+            events=events,
+            topics=["Spins"],
+            future_topics=FutureTopics(options=["A", "B"], max_votes=1),
+        )
+
+        items = build_form_items(everything)
+
+        assert {"Max Sessions", "Session Spacing Preference", "Deep Dive Topics"} <= set(
+            titles(items)
+        )
+        for i in items:
+            assert i.help_text.strip(), i.title
+
+    def test_help_texts_copied_from_the_current_form(self, period):
+        items = build_form_items(period)
+
+        assert item(items, "Name").help_text == (
+            "Enter your full name as you would like it to appear on the attendance list."
+        )
+        assert item(items, "Primary Role").help_text == (
+            "Choose the role you would like to focus on this month."
+        )
+        assert "Assume two hours maximum class time" in item(items, "Availability").help_text
+        assert "No availability this month?" in item(items, "Availability").help_text
+        assert item(items, "Max Sessions").help_text == (
+            "How many times would you like to attend within this time period if there is space?"
+        )
 
 
 class TestConditionalItems:
@@ -109,8 +148,11 @@ class TestConditionalItems:
 
         items = build_form_items(three)
 
-        assert item(items, "Max Sessions") == FormItem(
-            title="Max Sessions", kind="dropdown", options=("0", "1", "2", "3"), required=True
+        max_sessions = item(items, "Max Sessions")
+        assert (max_sessions.kind, max_sessions.options, max_sessions.required) == (
+            "dropdown",
+            ("0", "1", "2", "3"),
+            True,
         )
 
     def test_one_event_has_no_max_sessions_and_no_spacing(self, period):
@@ -121,30 +163,59 @@ class TestConditionalItems:
         assert "Max Sessions" not in titles(items)
         assert "Session Spacing Preference" not in titles(items)
 
-    def test_spacing_question_only_when_events_are_less_than_two_weeks_apart(
-        self, period, event_factory
+    @pytest.mark.parametrize(
+        ("dates", "options"),
+        [
+            # one kind of pair only: nothing to choose between
+            ([(6, 6), (6, 13)], None),
+            ([(6, 6), (6, 20)], None),
+            ([(6, 5), (6, 6)], None),
+            # two kinds of pair
+            (
+                [(6, 6), (6, 13), (6, 20)],
+                (
+                    "Consecutive weekends (e.g., Saturday + the next Friday)",
+                    "At least 2 weeks between sessions",
+                    "N/A (no availability)",
+                ),
+            ),
+            (
+                [(6, 5), (6, 6), (6, 13)],
+                (
+                    "Same weekend (e.g., Friday + Saturday)",
+                    "Consecutive weekends (e.g., Saturday + the next Friday)",
+                    "N/A (no availability)",
+                ),
+            ),
+            # all three kinds
+            (
+                [(6, 5), (6, 6), (6, 13), (6, 27)],
+                (
+                    "Same weekend (e.g., Friday + Saturday)",
+                    "Consecutive weekends (e.g., Saturday + the next Friday)",
+                    "At least 2 weeks between sessions",
+                    "N/A (no availability)",
+                ),
+            ),
+        ],
+    )
+    def test_spacing_options_appear_when_their_kind_of_pair_and_another_exist(
+        self, period, event_factory, dates, options
     ):
-        close = build_form_items(period)
-        far = build_form_items(
-            replace(
-                period,
-                events=[
-                    period.events[0],
-                    event_factory(id=1, date=datetime(2026, 6, 20, 16, 0), duration_minutes=90),
-                ],
-            )
-        )
+        events = [
+            event_factory(id=i, date=datetime(2026, m, d, 16, 0), duration_minutes=90)
+            for i, (m, d) in enumerate(dates)
+        ]
 
-        spacing = item(close, "Session Spacing Preference")
+        items = build_form_items(replace(period, events=events))
+
+        if options is None:
+            assert "Session Spacing Preference" not in titles(items)
+            return
+        spacing = item(items, "Session Spacing Preference")
         assert spacing.kind == "radio"
         assert spacing.required is True
-        assert spacing.options == (
-            "Same weekend (e.g., Friday + Saturday)",
-            "Consecutive weekends (e.g., Saturday + the next Friday)",
-            "At least 2 weeks between sessions",
-            "N/A (no availability)",
-        )
-        assert "Session Spacing Preference" not in titles(far)
+        assert spacing.options == options
 
     def test_deep_dive_topics_only_with_topics(self, period):
         without = build_form_items(period)

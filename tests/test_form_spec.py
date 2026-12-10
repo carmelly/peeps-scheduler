@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 import pytest
@@ -49,10 +50,12 @@ class TestBuildFormSpec:
 
         assert all(set(item) == ITEM_KEYS for item in spec["items"])
         by_title = {item["title"]: item for item in spec["items"]}
-        assert by_title["Availability"] == {
+        availability = by_title["Availability"]
+        assert availability["helpText"].startswith("Select all dates you can reasonably commit")
+        assert availability == {
             "type": "checkbox",
             "title": "Availability",
-            "helpText": "",
+            "helpText": availability["helpText"],
             "required": False,
             "options": ["Saturday June 6 - 4pm to 5:30pm", "Saturday June 13 - 4pm to 5:30pm"],
             "maxSelect": None,
@@ -80,6 +83,24 @@ class TestBuildFormSpec:
         by_title = {item["title"]: item for item in spec["items"]}
         assert by_title["Max Sessions"]["options"] == ["0", "1", "2", "3", "4"]
         assert by_title["Deep Dive Topics"]["options"] == ["Spins", "Musicality (timing, phrasing)"]
+
+
+class TestFormDescription:
+    def test_description_names_no_instructor_and_has_no_vote_note_without_a_vote(self, period):
+        spec = build_form_spec(replace(period, future_topics=None), "2026-06", "sheet-123")
+
+        assert "Leilani" not in spec["description"]
+        assert "submit this form even if you have no availability" in spec["description"]
+        assert "vote" not in spec["description"]
+
+    def test_description_notes_the_vote_in_a_vote_month(self, period):
+        spec = build_form_spec(period, "2026-06", "sheet-123")
+
+        assert period.future_topics is not None
+        assert spec["description"].endswith(
+            "NOTE: This form also includes a vote on future deep-dive topics. "
+            "Please vote even if you have no availability."
+        )
 
 
 class TestWriteFormSpec:
