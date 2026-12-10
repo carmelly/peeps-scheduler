@@ -28,6 +28,10 @@ db/backups/*
 # Repo zip for easy upload
 repo-*.zip
 
+# Apps Script project binding (identifies carmelly's script project) and the pushed spec
+scripts/apps-script/.clasp.json
+scripts/apps-script/form_spec.js
+
 # Node modules
 node_modules/
 
