@@ -136,7 +136,7 @@ def _clock_time(moment: datetime) -> str:
     return f"{hour}{minutes}{moment.strftime('%p').lower()}"
 
 
-def _event_name(event: Event, with_end: bool = False) -> str:
+def event_name(event: Event, with_end: bool = False) -> str:
     """Name an event the way the availability form does: 'Saturday June 6 - 4pm to 5:30pm'.
 
     Without `with_end`, the name stops at the start time.
@@ -158,7 +158,7 @@ def _save_responses_csv(data: PeriodData, path: Path) -> None:
             "Secondary Role": SWITCH_PREFERENCE_TEXT[peep.switch_pref],
             "Max Sessions": peep.event_limit,
             "Min Interval Days": peep.min_interval_days,
-            "Availability": ", ".join(_event_name(event) for event in peep.availability),
+            "Availability": ", ".join(event_name(event) for event in peep.availability),
             "Deep Dive Topics": ", ".join(peep.topic_votes),
         }
         for peep in data.peeps
@@ -171,14 +171,14 @@ def _save_responses_csv(data: PeriodData, path: Path) -> None:
 
 
 def _period_config(data: PeriodData) -> dict:
-    config = {"events": [_event_name(event, with_end=True) for event in data.events]}
+    config = {"events": [event_name(event, with_end=True) for event in data.events]}
     if data.cancelled_events:
-        config["cancelled_events"] = [_event_name(event) for event in data.cancelled_events]
+        config["cancelled_events"] = [event_name(event) for event in data.cancelled_events]
     if data.cancelled_member_availability:
         config["cancelled_member_availability"] = [
             {
                 "member_email": entry.peep.email,
-                "events": [_event_name(event) for event in entry.events],
+                "events": [event_name(event) for event in entry.events],
             }
             for entry in data.cancelled_member_availability
         ]
@@ -194,7 +194,7 @@ def _period_config(data: PeriodData) -> dict:
         config["topics"] = list(data.topics)
     if any(event.session_type for event in data.events):
         config["session_types"] = {
-            _event_name(event): event.session_type.value
+            event_name(event): event.session_type.value
             for event in data.events
             if event.session_type
         }
