@@ -6,7 +6,7 @@ import pytest
 from peeps_scheduler.form_template import FormItem, build_form_items
 from peeps_scheduler.models import FutureTopics, SessionType
 from peeps_scheduler.period_io.files import RESPONSES_CSV_FIELDS
-from peeps_scheduler.validation.parsers import SWITCH_PREFERENCE_TEXT
+from peeps_scheduler.validation.parsers import SPACING_INTERVAL_DAYS, SWITCH_PREFERENCE_TEXT
 from peeps_scheduler.validation.period import PeriodData
 
 pytestmark = pytest.mark.unit
@@ -216,6 +216,26 @@ class TestConditionalItems:
         assert spacing.kind == "radio"
         assert spacing.required is True
         assert spacing.options == options
+
+    def test_every_spacing_answer_the_form_offers_has_a_min_interval_days(
+        self, period, event_factory
+    ):
+        events = [
+            event_factory(id=i, date=datetime(2026, 6, d, 16, 0), duration_minutes=90)
+            for i, d in enumerate((5, 6, 13, 27))
+        ]
+
+        spacing = item(
+            build_form_items(replace(period, events=events)), "Session Spacing Preference"
+        )
+
+        assert set(spacing.options) == set(SPACING_INTERVAL_DAYS)
+        assert SPACING_INTERVAL_DAYS == {
+            "Same weekend (e.g., Friday + Saturday)": 1,
+            "Consecutive weekends (e.g., Saturday + the next Friday)": 6,
+            "At least 2 weeks between sessions": 13,
+            "N/A (no availability)": 0,
+        }
 
     def test_deep_dive_topics_only_with_topics(self, period):
         without = build_form_items(period)

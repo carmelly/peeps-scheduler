@@ -10,17 +10,18 @@ from typing import Literal
 from peeps_scheduler.models import SessionType
 from peeps_scheduler.period_io.files import event_name
 from peeps_scheduler.validation.file_schemas.responses_csv import MOOT_INTERVAL_DAYS
-from peeps_scheduler.validation.parsers import SWITCH_PREFERENCE_TEXT
+from peeps_scheduler.validation.parsers import (
+    CONSECUTIVE_WEEKENDS_TEXT,
+    NO_AVAILABILITY_TEXT,
+    SAME_WEEKEND_TEXT,
+    SWITCH_PREFERENCE_TEXT,
+    TWO_WEEKS_APART_TEXT,
+)
 from peeps_scheduler.validation.period import PeriodData
 
 ItemKind = Literal["text", "paragraph", "radio", "checkbox", "dropdown"]
 
 ROLE_OPTIONS = ("Leader", "Follower")
-
-SAME_WEEKEND = "Same weekend (e.g., Friday + Saturday)"
-CONSECUTIVE_WEEKENDS = "Consecutive weekends (e.g., Saturday + the next Friday)"
-TWO_WEEKS_APART = "At least 2 weeks between sessions"
-NO_AVAILABILITY = "N/A (no availability)"
 
 NAME_HELP = "Enter your full name as you would like it to appear on the attendance list."
 PRIMARY_ROLE_HELP = "Choose the role you would like to focus on this month."
@@ -94,16 +95,20 @@ def _spacing_options(data: PeriodData) -> tuple[str, ...]:
             gap_days = abs((event2.date - event1.date).days)
             weekends_apart = abs(_weekend_number(event2.date) - _weekend_number(event1.date))
             if gap_days >= MOOT_INTERVAL_DAYS:
-                kinds.add(TWO_WEEKS_APART)
+                kinds.add(TWO_WEEKS_APART_TEXT)
             elif weekends_apart == 0:
-                kinds.add(SAME_WEEKEND)
+                kinds.add(SAME_WEEKEND_TEXT)
             else:
-                kinds.add(CONSECUTIVE_WEEKENDS)
+                kinds.add(CONSECUTIVE_WEEKENDS_TEXT)
 
-    options = tuple(o for o in (SAME_WEEKEND, CONSECUTIVE_WEEKENDS, TWO_WEEKS_APART) if o in kinds)
+    options = tuple(
+        o
+        for o in (SAME_WEEKEND_TEXT, CONSECUTIVE_WEEKENDS_TEXT, TWO_WEEKS_APART_TEXT)
+        if o in kinds
+    )
     if len(options) < 2:
         return ()
-    return (*options, NO_AVAILABILITY)
+    return (*options, NO_AVAILABILITY_TEXT)
 
 
 def _has_deep_dive(data: PeriodData) -> bool:

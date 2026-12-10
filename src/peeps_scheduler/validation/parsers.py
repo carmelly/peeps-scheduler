@@ -15,6 +15,19 @@ SWITCH_PREFERENCE_TEXT = {
     ),
 }
 
+# The answers of the form's Session Spacing Preference question, with the Min Interval Days
+# each one stands for. "N/A" is 0 because the member has no availability to space.
+SAME_WEEKEND_TEXT = "Same weekend (e.g., Friday + Saturday)"
+CONSECUTIVE_WEEKENDS_TEXT = "Consecutive weekends (e.g., Saturday + the next Friday)"
+TWO_WEEKS_APART_TEXT = "At least 2 weeks between sessions"
+NO_AVAILABILITY_TEXT = "N/A (no availability)"
+SPACING_INTERVAL_DAYS = {
+    SAME_WEEKEND_TEXT: 1,
+    CONSECUTIVE_WEEKENDS_TEXT: 6,
+    TWO_WEEKS_APART_TEXT: 13,
+    NO_AVAILABILITY_TEXT: 0,
+}
+
 
 @dataclass(frozen=True)
 class EventSpec:
