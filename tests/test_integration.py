@@ -150,9 +150,6 @@ class TestEndToEndWorkflows:
             assert result is not None, "Scheduler should succeed with valid historical data"
 
             result_json = period_path / "results.json"
-
-            print(result_json)
-
             assert result_json.exists(), "results.json should be created for successful scheduling"
 
             with (golden_master_dir / "results.json").open() as f:
@@ -162,10 +159,6 @@ class TestEndToEndWorkflows:
 
             assert actual_results == expected_results, (
                 "Generated results.json should match golden master"
-            )
-
-            print(
-                "Golden master integration test passed: validation -> Scheduler pipeline produces identical results"
             )
 
 
