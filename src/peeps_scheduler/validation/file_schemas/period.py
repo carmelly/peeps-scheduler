@@ -60,6 +60,44 @@ class PartnershipRequestJsonSchema(BaseModel):
         return v
 
 
+class FutureTopicsJsonSchema(BaseModel):
+    """The vote on future deep-dive topics: its options and how many each member may pick."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    options: list[str]
+    max_votes: int
+
+    @field_validator("options", mode="after")
+    @classmethod
+    def validate_options(cls, v):
+        """Validate that options have at least one entry, no commas, and no duplicates."""
+        if not v:
+            raise ValueError("at least one option is required")
+
+        for option in v:
+            if "," in option:
+                raise ValueError("no commas allowed in options")
+
+        normalized_lookup: dict[str, str] = {}
+        for option in v:
+            normalized = _normalize_topic(option).casefold()
+            if normalized in normalized_lookup:
+                raise ValueError("duplicate options after normalization")
+            normalized_lookup[normalized] = option
+
+        return v
+
+    @field_validator("max_votes", mode="after")
+    @classmethod
+    def validate_max_votes(cls, v, info):
+        """Validate that max_votes is between 1 and the number of options."""
+        options = info.data.get("options", [])
+        if v < 1 or v > len(options):
+            raise ValueError(f"max_votes must be between 1 and {len(options)}")
+        return v
+
+
 class PeriodFileSchema(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -72,6 +110,9 @@ class PeriodFileSchema(BaseModel):
     partnership_requests: list[PartnershipRequestJsonSchema] = []
     topics: list[str] = []
     session_types: SessionTypeMap = {}
+    # The offered events. From period_config.json when it has them, else from the responses.
+    events: EventSpecList = []
+    future_topics: FutureTopicsJsonSchema | None = None
 
     @field_validator("topics", mode="before")
     @classmethod
@@ -81,6 +122,13 @@ class PeriodFileSchema(BaseModel):
         if isinstance(v, list):
             return v
         raise ValueError("topics must be a list")
+
+    @field_validator("events", mode="after")
+    @classmethod
+    def validate_events_have_end_times(cls, v: list[EventSpec]):
+        if any(event.duration_minutes is None for event in v):
+            raise ValueError("events must give the end time")
+        return v
 
     @model_validator(mode="after")
     def validate_cross_file(self):
@@ -94,7 +142,18 @@ class PeriodFileSchema(BaseModel):
             for row in self.responses.responses
         }
 
-        event_starts = {event.start for event in self.responses.events}
+        if not self.events:
+            # Event rows carry the order of the period; availability alone does not.
+            self.events = (
+                self.responses.events
+                if self.responses.event_rows
+                else sorted(self.responses.events, key=lambda event: event.start)
+            )
+
+        offered_event_starts = {event.start for event in self.events}
+        for availability in member_availability_by_email.values():
+            if any(event.start not in offered_event_starts for event in availability):
+                raise ValueError("availability event not offered")
 
         roster_entries: list[RosterEntryJsonSchema] = []
 
@@ -113,13 +172,13 @@ class PeriodFileSchema(BaseModel):
         in_files(*roster_files)(validate_roster_entries)(member_by_id, roster_entries)
         validate_partnerships(member_emails, self.partnership_requests)
         validate_cancellations(
-            event_starts,
+            offered_event_starts,
             member_emails,
             member_availability_by_email,
             self.cancelled_events,
             self.cancelled_member_availability,
         )
-        validate_session_types(event_starts, self.session_types)
+        validate_session_types(offered_event_starts, self.session_types)
         validate_topics(self.topics)
         # Topics in period_config.json and Deep Dive Topics votes in responses.csv must
         # come together. One without the other means the month was set up wrong (the
@@ -128,7 +187,7 @@ class PeriodFileSchema(BaseModel):
         has_response_topics = any(
             response.deep_dive_topics for response in self.responses.responses
         )
-        if self.topics and not has_response_topics:
+        if self.topics and not has_response_topics and self.responses.responses:
             raise CrossFileError(
                 ["period_config.json", "responses.csv"],
                 "Deep Dive Topics missing from responses.csv",
@@ -139,7 +198,7 @@ class PeriodFileSchema(BaseModel):
             )
         filter_response_topics(self.responses.responses, self.topics)
         validate_event_references(
-            event_starts,
+            offered_event_starts,
             self.results,
             self.attendance,
         )

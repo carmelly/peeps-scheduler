@@ -36,4 +36,6 @@ def period_snapshot(data: PeriodData) -> dict:
 def _field_value(value):
     if value is None or isinstance(value, dict):
         return value
+    if dataclasses.is_dataclass(value):
+        return _item(value)
     return [_item(item) for item in value]

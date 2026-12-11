@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import datetime
 import pytest
 from peeps_scheduler.file_io import PEEPS_CSV_FIELDS
-from peeps_scheduler.models import EventSequence, Role, SessionType
+from peeps_scheduler.models import EventSequence, FutureTopics, Role, SessionType
 from peeps_scheduler.period_io import (
     FilePeriodLoader,
     FilePeriodSaver,
@@ -166,7 +166,7 @@ class TestFilePeriodSaverPeriod:
     @pytest.mark.parametrize(
         "period,expected_files",
         [
-            ("2025-09", {"members.csv", "responses.csv", "results.json"}),
+            ("2025-09", {"members.csv", "responses.csv", "period_config.json", "results.json"}),
             (
                 "2026-06",
                 {
@@ -321,8 +321,91 @@ class TestFilePeriodSaverPeriod:
 
         config = json.loads((target / "2026-06" / "period_config.json").read_text())
         assert "session_types" not in config
+        assert set(config) >= {"events"}
         reloaded = FilePeriodLoader(target).load("2026-06")
         assert {event.session_type for event in reloaded.events} == {None}
+
+    def _with_config(self, period_root, **keys):
+        """Add keys to the period_config.json of the fixture copy and return its root."""
+        config_path = period_root / "2026-06" / "period_config.json"
+        config = json.loads(config_path.read_text())
+        config.update(keys)
+        config_path.write_text(json.dumps(config))
+        return period_root
+
+    FIXTURE_EVENTS = (
+        "Saturday June 6th - 4pm to 5:30pm",
+        "Friday June 12th - 5pm to 6:30pm",
+        "Saturday June 13th - 4pm to 6pm",
+        "Saturday June 20th - 4pm to 5:30pm",
+    )
+
+    def test_loader_builds_the_events_from_the_config_list(self, period_root):
+        extra = "Saturday June 27th - 4pm to 5:30pm"
+        root = self._with_config(period_root, events=[extra, *self.FIXTURE_EVENTS])
+
+        loaded = FilePeriodLoader(root).load("2026-06")
+
+        assert [event.id for event in loaded.events] == [0, 1, 2, 3, 4]
+        assert [event.date.day for event in loaded.events] == [27, 6, 12, 13, 20]
+        assert [event.duration_minutes for event in loaded.events] == [90, 90, 90, 120, 90]
+        assert loaded.events[3].session_type == SessionType.DEEP_DIVE
+
+    def test_save_period_writes_the_events_and_no_event_rows(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+
+        config = json.loads((target / "2026-06" / "period_config.json").read_text())
+        assert config["events"] == [
+            "Saturday June 6 - 4pm to 5:30pm",
+            "Friday June 12 - 5pm to 6:30pm",
+            "Saturday June 13 - 4pm to 6pm",
+            "Saturday June 20 - 4pm to 5:30pm",
+        ]
+        with (target / "2026-06" / "responses.csv").open(newline="", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            rows = list(reader)
+        assert "Event Duration" not in reader.fieldnames
+        assert not any(row["Name"].startswith("Event:") for row in rows)
+
+    def test_loader_reads_the_future_topics(self, period_root):
+        root = self._with_config(
+            period_root, future_topics={"options": ["Dips", "Paneling"], "max_votes": 1}
+        )
+
+        loaded = FilePeriodLoader(root).load("2026-06")
+
+        assert loaded.future_topics == FutureTopics(options=["Dips", "Paneling"], max_votes=1)
+
+    def test_a_period_without_a_vote_has_no_future_topics(self, period_root):
+        loaded = FilePeriodLoader(period_root).load("2026-06")
+
+        assert loaded.future_topics is None
+
+    def test_round_trip_keeps_the_future_topics(self, period_root, tmp_path):
+        root = self._with_config(
+            period_root, future_topics={"options": ["Dips", "Paneling"], "max_votes": 2}
+        )
+        original = FilePeriodLoader(root).load("2026-06")
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+        reloaded = FilePeriodLoader(target).load("2026-06")
+
+        assert period_snapshot(reloaded) == period_snapshot(original)
+        config = json.loads((target / "2026-06" / "period_config.json").read_text())
+        assert config["future_topics"] == {"options": ["Dips", "Paneling"], "max_votes": 2}
+
+    def test_save_period_writes_no_future_topics_without_a_vote(self, period_root, tmp_path):
+        original = FilePeriodLoader(period_root).load("2026-06")
+        target = tmp_path / "target"
+
+        FilePeriodSaver(target).save_period("2026-06", original)
+
+        config = json.loads((target / "2026-06" / "period_config.json").read_text())
+        assert "future_topics" not in config
 
     def test_save_period_over_the_same_period_succeeds(self, period_root, tmp_path):
         original = FilePeriodLoader(period_root).load("2026-06")
@@ -358,7 +441,7 @@ class TestFilePeriodSaverPeriod:
             FilePeriodSaver(target).save_period("2026-06", sparser)
 
         message = str(exc_info.value)
-        for name in ("period_config.json", "results.json", "actual_attendance.json"):
+        for name in ("results.json", "actual_attendance.json"):
             assert name in message
         after = {path.name: path.read_bytes() for path in (target / "2026-06").iterdir()}
         assert after == before

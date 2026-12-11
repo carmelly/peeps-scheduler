@@ -22,7 +22,12 @@ from peeps_scheduler.validation.fields import (
     RoleEnum,
 )
 from peeps_scheduler.validation.helpers import normalize_email_for_match, validate_unique
-from peeps_scheduler.validation.parsers import EventSpec, parse_event_name, parse_switch_preference
+from peeps_scheduler.validation.parsers import (
+    NO_AVAILABILITY_TEXT,
+    EventSpec,
+    parse_event_name,
+    parse_switch_preference,
+)
 
 # Events this far apart make the form's interval question moot.
 MOOT_INTERVAL_DAYS = 14
@@ -68,6 +73,14 @@ class ResponseCsvRowSchema(BaseModel):
             return datetime.strptime(v, RESPONSE_TIMESTAMP_FORMAT)
         except ValueError as e:
             raise ValueError(f"Timestamp format not recognized: {v}") from e
+
+    @field_validator("max_sessions", mode="before")
+    @classmethod
+    def validate_max_sessions(cls, v):
+        """The form's answer for no availability stands for 0 sessions."""
+        if isinstance(v, str) and v.strip() == NO_AVAILABILITY_TEXT:
+            return 0
+        return v
 
     @field_validator("secondary_role", mode="before")
     @classmethod

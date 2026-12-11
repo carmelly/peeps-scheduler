@@ -2,6 +2,7 @@
 
 import csv
 import logging
+from datetime import datetime, timedelta
 from pathlib import Path
 from peeps_scheduler import file_io
 from peeps_scheduler.constants import RESPONSE_TIMESTAMP_FORMAT
@@ -18,7 +19,6 @@ RESPONSES_CSV_FIELDS = [
     "Max Sessions",
     "Min Interval Days",
     "Availability",
-    "Event Duration",
     "Deep Dive Topics",
 ]
 
@@ -87,15 +87,13 @@ class FilePeriodSaver:
     def save_period(self, period: str, data: PeriodData) -> None:
         """Write every file of the period, and results.json when it has results.
 
-        Writes the responses with event rows, so each event keeps its id and an
-        event that no member chose stays in the period.
+        period_config.json always lists the offered events, so each event keeps its
+        order and an event that no member chose stays in the period.
 
         Raises FileExistsError, and writes nothing, when the folder holds an optional
         file that this data has no content for: a reload would return that old content.
         """
-        config = _period_config(data)
         optional_files = {
-            "period_config.json": config or None,
             "actual_attendance.json": (
                 {"valid_events": [e.to_roster_dict() for e in data.attendance_events]}
                 if data.attendance_events
@@ -126,25 +124,32 @@ class FilePeriodSaver:
         period_path = self._period_path(period)
         file_io.save_peeps_csv(data.peeps, period_path / "members.csv")
         _save_responses_csv(data, period_path / "responses.csv")
+        file_io.save_json(_period_config(data), period_path / "period_config.json")
         for name, content in optional_files.items():
             if content is not None:
                 file_io.save_json(content, period_path / name)
 
 
-def _event_name(event: Event) -> str:
-    """Name an event the way the availability form does: 'Saturday June 6 - 4:30pm'."""
+def _clock_time(moment: datetime) -> str:
+    hour = moment.strftime("%I").lstrip("0")
+    minutes = f":{moment:%M}" if moment.minute else ""
+    return f"{hour}{minutes}{moment.strftime('%p').lower()}"
+
+
+def event_name(event: Event, with_end: bool = False) -> str:
+    """Name an event the way the availability form does: 'Saturday June 6 - 4pm to 5:30pm'.
+
+    Without `with_end`, the name stops at the start time.
+    """
     date = event.date
-    hour = date.strftime("%I").lstrip("0")
-    minutes = f":{date:%M}" if date.minute else ""
-    return f"{date:%A %B} {date.day} - {hour}{minutes}{date.strftime('%p').lower()}"
+    name = f"{date:%A %B} {date.day} - {_clock_time(date)}"
+    if with_end:
+        name += f" to {_clock_time(date + timedelta(minutes=event.duration_minutes))}"
+    return name
 
 
 def _save_responses_csv(data: PeriodData, path: Path) -> None:
     rows = [
-        {"Name": f"Event: {_event_name(event)}", "Event Duration": event.duration_minutes}
-        for event in data.events
-    ]
-    rows.extend(
         {
             "Timestamp": peep.responded_at.strftime(RESPONSE_TIMESTAMP_FORMAT),
             "Email Address": peep.email,
@@ -153,12 +158,12 @@ def _save_responses_csv(data: PeriodData, path: Path) -> None:
             "Secondary Role": SWITCH_PREFERENCE_TEXT[peep.switch_pref],
             "Max Sessions": peep.event_limit,
             "Min Interval Days": peep.min_interval_days,
-            "Availability": ", ".join(_event_name(event) for event in peep.availability),
+            "Availability": ", ".join(event_name(event) for event in peep.availability),
             "Deep Dive Topics": ", ".join(peep.topic_votes),
         }
         for peep in data.peeps
         if peep.responded
-    )
+    ]
     with path.open("w", newline="", encoding="utf-8") as csvfile:
         writer = csv.DictWriter(csvfile, fieldnames=RESPONSES_CSV_FIELDS)
         writer.writeheader()
@@ -166,14 +171,14 @@ def _save_responses_csv(data: PeriodData, path: Path) -> None:
 
 
 def _period_config(data: PeriodData) -> dict:
-    config = {}
+    config = {"events": [event_name(event, with_end=True) for event in data.events]}
     if data.cancelled_events:
-        config["cancelled_events"] = [_event_name(event) for event in data.cancelled_events]
+        config["cancelled_events"] = [event_name(event) for event in data.cancelled_events]
     if data.cancelled_member_availability:
         config["cancelled_member_availability"] = [
             {
                 "member_email": entry.peep.email,
-                "events": [_event_name(event) for event in entry.events],
+                "events": [event_name(event) for event in entry.events],
             }
             for entry in data.cancelled_member_availability
         ]
@@ -189,8 +194,13 @@ def _period_config(data: PeriodData) -> dict:
         config["topics"] = list(data.topics)
     if any(event.session_type for event in data.events):
         config["session_types"] = {
-            _event_name(event): event.session_type.value
+            event_name(event): event.session_type.value
             for event in data.events
             if event.session_type
+        }
+    if data.future_topics:
+        config["future_topics"] = {
+            "options": data.future_topics.options,
+            "max_votes": data.future_topics.max_votes,
         }
     return config

@@ -14,6 +14,7 @@ from peeps_scheduler.constants import DATE_FORMAT, DEFAULT_TIMEZONE
 from peeps_scheduler.models import (
     CancelledMemberAvailability,
     Event,
+    FutureTopics,
     PartnershipRequest,
     Peep,
     Role,
@@ -48,6 +49,7 @@ class PeriodData:
     cancelled_member_availability: list[CancelledMemberAvailability] = ()
     partnership_requests: list[PartnershipRequest] = ()
     topics: list[str] = ()
+    future_topics: FutureTopics | None = None
     # The run metrics of results.json that the file holds; None for a hand-made schedule.
     results_metrics: dict | None = None
 
@@ -208,6 +210,12 @@ def load_period_files(
         "session_types": period_config_data.get("session_types", {}),
     }
 
+    if "events" in period_config_data:
+        period_data["events"] = period_config_data["events"]
+
+    if "future_topics" in period_config_data:
+        period_data["future_topics"] = period_config_data["future_topics"]
+
     if results_file.is_file():
         with results_file.open() as f:
             period_data["results"] = json.load(f)
@@ -230,9 +238,9 @@ def to_period_data(period_schema: PeriodFileSchema, year: int) -> PeriodData:
     Returns:
         PeriodData with all components assembled
     """
-    preserve_order = bool(period_schema.responses.event_rows)
+    # The schema orders the offered events; their index is the event id.
     events = build_events(
-        period_schema.responses.events, preserve_order, period_schema.session_types
+        period_schema.events, preserve_order=True, session_types=period_schema.session_types
     )
     peeps = build_peeps(period_schema.members.root, period_schema.responses, events)
     results_events = build_results_events(period_schema.results, peeps)
@@ -242,6 +250,12 @@ def to_period_data(period_schema: PeriodFileSchema, year: int) -> PeriodData:
         period_schema.cancelled_member_availability, peeps, events
     )
     partnership_requests = build_partnerships(period_schema.partnership_requests, peeps)
+    future_topics = None
+    if period_schema.future_topics:
+        future_topics = FutureTopics(
+            options=period_schema.future_topics.options,
+            max_votes=period_schema.future_topics.max_votes,
+        )
 
     return PeriodData(
         peeps=peeps,
@@ -252,5 +266,6 @@ def to_period_data(period_schema: PeriodFileSchema, year: int) -> PeriodData:
         cancelled_member_availability=cancelled_availability,
         partnership_requests=partnership_requests,
         topics=period_schema.topics,
+        future_topics=future_topics,
         results_metrics=period_schema.results.metrics() if period_schema.results else None,
     )
