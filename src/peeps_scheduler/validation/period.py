@@ -28,11 +28,7 @@ from peeps_scheduler.validation.builders import (
     build_peeps,
     build_results_events,
 )
-from peeps_scheduler.validation.errors import (
-    CrossFileError,
-    FileValidationError,
-    MultiFileValidationError,
-)
+from peeps_scheduler.validation.errors import FileValidationError
 from peeps_scheduler.validation.fields import ValidationContext
 from peeps_scheduler.validation.file_schemas.period import PeriodFileSchema
 
@@ -120,18 +116,16 @@ _FILE_OF_FIELD = {
 
 def _files_of_error(error: dict) -> tuple[str, ...]:
     """Name the files an error comes from; empty when it cannot tell."""
-    cross_file = (error.get("ctx") or {}).get("error")
-    if isinstance(cross_file, CrossFileError):
-        return tuple(cross_file.files)
+    files = (error.get("ctx") or {}).get("files")
+    if files:
+        return tuple(files)
     loc = error.get("loc") or ()
     file_name = _FILE_OF_FIELD.get(loc[0]) if loc else None
     return (file_name,) if file_name else ()
 
 
-def period_validation_error(
-    error: ValidationError, period_dir: Path
-) -> FileValidationError | MultiFileValidationError:
-    """Group the errors by the files they name; one group is a FileValidationError."""
+def period_validation_error(error: ValidationError, period_dir: Path) -> FileValidationError:
+    """Group the errors by the files they name, one group for each set of files."""
     errors_by_files: dict[tuple[str, ...], list[dict]] = {}
     for err in error.errors():
         errors_by_files.setdefault(_files_of_error(err), []).append(err)
@@ -143,7 +137,7 @@ def period_validation_error(
         )
         for names, errors in errors_by_files.items()
     ]
-    return file_errors[0] if len(file_errors) == 1 else MultiFileValidationError(file_errors)
+    return FileValidationError.from_groups(file_errors)
 
 
 def load_period_files(

@@ -23,7 +23,7 @@ from peeps_scheduler.validation.builders import (
 )
 
 # Errors
-from peeps_scheduler.validation.errors import FileValidationError, MultiFileValidationError
+from peeps_scheduler.validation.errors import FileValidationError
 
 # Schemas for direct Pydantic validation
 from peeps_scheduler.validation.file_schemas.attendance_json import (
@@ -66,7 +66,6 @@ __all__ = [
     "FileValidationError",
     "MemberCsvRowSchema",
     "MembersCsvFileSchema",
-    "MultiFileValidationError",
     "PartnershipRequestJsonSchema",
     "PeriodData",
     "PeriodFileSchema",

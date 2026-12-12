@@ -289,7 +289,7 @@ class TestResponsesCsvFileSchema:
         with pytest.raises(ValidationError) as e:
             ResponsesCsvFileSchema.model_validate(
                 {
-                    "responses": [response_data({"Availability": "Sunday January 5 - 2pm"})],
+                    "responses": [response_data({"Availability": "Sunday January 5th - 2pm"})],
                     "event_rows": [
                         event_row_data({"Name": "Saturday January 4 - 1pm", "Event Duration": "90"})
                     ],
@@ -297,7 +297,38 @@ class TestResponsesCsvFileSchema:
                 context={"ctx": ctx},
             )
 
-        assert_error_for_model(e.value.errors(), "event rows")
+        # The message names the event as typed in responses.csv.
+        assert_error_for_model(
+            e.value.errors(),
+            "availability includes event not in event rows: ['Sunday January 5th - 2pm']",
+        )
+
+    def test_every_file_level_problem_is_reported(self, ctx):
+        """Availability in the new format and an unknown event, in two responses: two errors."""
+        with pytest.raises(ValidationError) as e:
+            ResponsesCsvFileSchema.model_validate(
+                {
+                    "responses": [
+                        response_data({"Availability": "Saturday January 4 - 1pm to 3pm"}),
+                        response_data(
+                            {
+                                "Name": "Bob Beta",
+                                "Email Address": "bob@test.com",
+                                "Availability": "Sunday January 5 - 2pm",
+                            }
+                        ),
+                    ],
+                    "event_rows": [
+                        event_row_data({"Name": "Saturday January 4 - 1pm", "Event Duration": "90"})
+                    ],
+                },
+                context={"ctx": ctx},
+            )
+
+        messages = [error["msg"] for error in e.value.errors()]
+        assert len(messages) == 2, messages
+        assert any("old format" in message for message in messages)
+        assert any("not in event rows" in message for message in messages)
 
     def test_events_saved_from_availability(self, ctx):
         """Test ResponsesCsvFileSchema.events saved from response availability."""

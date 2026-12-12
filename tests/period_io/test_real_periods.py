@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 from peeps_scheduler.period_io.files import FilePeriodLoader, FilePeriodSaver
 from peeps_scheduler.period_io.snapshot import period_snapshot
-from peeps_scheduler.validation.errors import FileValidationError, MultiFileValidationError
+from peeps_scheduler.validation.errors import FileValidationError
 
 pytestmark = [pytest.mark.integration, pytest.mark.slow]
 
@@ -50,7 +50,7 @@ def test_real_period_round_trips(period, tmp_path):
         pytest.skip(f"{period}: no members.csv, so not a period (left by old test runs)")
     try:
         original = _load(DATA_ROOT, period)
-    except (FileValidationError, MultiFileValidationError, FileNotFoundError, ValueError) as exc:
+    except (FileValidationError, FileNotFoundError, ValueError) as exc:
         if period in NOT_LOADABLE:
             pytest.skip(f"{period}: {NOT_LOADABLE[period]}")
         raise AssertionError(f"{period} is not in NOT_LOADABLE but does not load: {exc}") from exc

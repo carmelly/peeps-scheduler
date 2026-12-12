@@ -111,7 +111,8 @@ Each Pydantic error dict contains:
 
 - A field error names the file of its top-level field: `members` is `members.csv`, `responses` is `responses.csv`, `results` is `results.json`, `attendance` is `actual_attendance.json`, and the config fields are `period_config.json`.
 - A cross-file check names the files it compares. Each check in `validation/file_schemas/period.py` carries them through `in_files(...)`, which raises `CrossFileError` (a `ValueError`). The roster check names only the roster files that exist (`results.json`, `actual_attendance.json`). An error with no known file names the period folder.
-- One failing group raises `FileValidationError`. Its `file_path` lists the files, comma-separated, for a cross-file error. Several groups raise `MultiFileValidationError`, which lists each group. Callers that catch validation errors catch both.
+- Every failing check is reported, not only the first. The cross-file validator and the file-level validators of `members.csv` and `responses.csv` run each check through an `ErrorCollector` (`validation/errors.py`). A check with several independent problems raises `CheckFailures`, one message each. The collector raises one `ValidationError` with a line per failure, and pydantic reports each line as its own error; a cross-file line carries its files in `ctx["files"]`. A check that needs an earlier one leaves out what that one already reported. Cross-file checks run only when each file passes its own checks.
+- The loader raises one exception type, `FileValidationError`. Its `file_path` lists the files, comma-separated, for a cross-file error. Errors in several groups make one `FileValidationError` (`from_groups`) that lists each group in `file_errors`.
 
 ---
 

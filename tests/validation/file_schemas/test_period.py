@@ -494,13 +494,16 @@ class TestPeriodFileSchema:
 
     def test_availability_event_not_offered_raises(self, ctx):
         data = self._config_events_data(
-            ["Saturday January 4 - 1pm to 2:30pm"], availability="Sunday January 5 - 2pm"
+            ["Saturday January 4 - 1pm to 2:30pm"], availability="Sunday January 5th - 2pm"
         )
 
         with pytest.raises(ValidationError) as e:
             PeriodFileSchema.model_validate(data, context={"ctx": ctx})
 
-        assert_error_for_model(e.value.errors(), "availability event not offered")
+        # The message names the event as typed in responses.csv.
+        assert_error_for_model(
+            e.value.errors(), "availability event not offered: ['Sunday January 5th - 2pm']"
+        )
 
     def test_session_type_may_name_a_config_event_nobody_chose(self, ctx):
         data = self._config_events_data(
@@ -698,6 +701,113 @@ class TestPeriodFileSchema:
 
         assert len(schema.attendance.valid_events) == 1
         assert "actual_attendance.json: event 1" in caplog.text
+
+
+def _messages_and_files(errors: list[dict]) -> set[tuple[str, frozenset[str]]]:
+    return {(error["msg"], frozenset(error["ctx"]["files"])) for error in errors}
+
+
+@pytest.mark.unit
+class TestEveryCrossFileProblemIsReported:
+    """Each failing cross-file check reports its own error, with the files it compares."""
+
+    def test_independent_checks_each_report(self, ctx):
+        data = period_data(
+            {
+                "responses": {
+                    "responses": [
+                        response_data(
+                            {
+                                "Name": "Alice Alpha",
+                                "Email Address": "alice@test.com",
+                                "Deep Dive Topics": "Some Topic",
+                            }
+                        ),
+                        response_data({"Name": "Zoe Zeta", "Email Address": "zoe@test.com"}),
+                    ],
+                },
+                "partnership_requests": [{"requester_email": "x@t.com", "target_emails": []}],
+            }
+        )
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert _messages_and_files(e.value.errors()) == {
+            (
+                "response email not found: ['zoe@test.com']",
+                frozenset({"responses.csv", "members.csv"}),
+            ),
+            (
+                "requester email not found: x@t.com",
+                frozenset({"period_config.json", "members.csv"}),
+            ),
+            (
+                "topics missing from period_config.json",
+                frozenset({"period_config.json", "responses.csv"}),
+            ),
+        }
+
+    def test_two_problems_in_one_check_both_report(self, ctx):
+        """An unknown responder and an inactive responder are two errors, not the first only."""
+        data = period_data(
+            {
+                "members": [
+                    member_data(),
+                    member_data(
+                        {
+                            "id": "2",
+                            "Index": "1",
+                            "Name": "Bob Beta",
+                            "Display Name": "Bob",
+                            "Email Address": "bob@test.com",
+                            "Active": "FALSE",
+                        }
+                    ),
+                ],
+                "responses": {
+                    "responses": [
+                        response_data({"Name": "Bob Beta", "Email Address": "bob@test.com"}),
+                        response_data({"Name": "Zoe Zeta", "Email Address": "zoe@test.com"}),
+                    ],
+                },
+            }
+        )
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert _messages_and_files(e.value.errors()) == {
+            (
+                "response email not found: ['zoe@test.com']",
+                frozenset({"responses.csv", "members.csv"}),
+            ),
+            (
+                "response from inactive member: ['Bob Beta']",
+                frozenset({"responses.csv", "members.csv"}),
+            ),
+        }
+
+    def test_a_check_that_needs_an_earlier_one_stays_skipped(self, ctx):
+        """An unknown cancelled event is not also reported as missing from the availability."""
+        data = period_data(
+            {
+                "responses": {
+                    "responses": [response_data()],
+                    "event_rows": [event_row_data()],
+                },
+                "cancelled_member_availability": [
+                    {"member_email": "alice@test.com", "events": ["Sunday January 5 - 2pm"]}
+                ],
+            }
+        )
+
+        with pytest.raises(ValidationError) as e:
+            PeriodFileSchema.model_validate(data, context={"ctx": ctx})
+
+        assert [error["msg"] for error in e.value.errors()] == [
+            "cancelled availability event not found: ['Sunday January 5 - 2pm']"
+        ]
 
 
 @pytest.mark.unit

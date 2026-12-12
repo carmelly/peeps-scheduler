@@ -13,6 +13,7 @@ from pydantic import (
 )
 from peeps_scheduler.constants import RESPONSE_TIMESTAMP_FORMAT
 from peeps_scheduler.models import SwitchPreference
+from peeps_scheduler.validation.errors import ErrorCollector
 from peeps_scheduler.validation.fields import (
     EmailAddressStr,
     EventNameOldFormatStr,
@@ -176,82 +177,82 @@ class ResponsesCsvFileSchema(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def validate_availability_format(self):
-        """If event_rows exist, ensure availability uses old format (no duration)."""
+    def validate_and_fill(self):
+        """Set the events, fill the moot session columns, and report every failed check."""
+        errors = ErrorCollector()
         if self.event_rows:
-            for response in self.responses:
-                for parsed in response.availability:
-                    if parsed.duration_minutes is not None:
-                        raise ValueError("availability must use old format when event rows exist")
+            errors.run(_validate_old_format_availability, self.responses)
+            errors.run(_validate_events_exist_in_event_rows, self.event_rows, self.responses)
+        self.events = _extract_events(self.event_rows, self.responses)
+        errors.run(_fill_max_sessions, self.responses, self.events)
+        errors.run(_fill_min_interval_days, self.responses, self.events)
+        errors.raise_if_any(type(self).__name__)
         return self
 
-    @model_validator(mode="after")
-    def validate_events_exist_in_event_rows(self):
-        """If event_rows exist, ensure all events in responses exist in event_rows."""
-        if self.event_rows:
-            event_row_starts = {row.start_dt for row in self.event_rows if row.start_dt}
-            unknown_availability = []
-            for response in self.responses:
-                for parsed in response.availability:
-                    if parsed.start not in event_row_starts:
-                        unknown_availability.append(parsed.raw)
 
-            if unknown_availability:
-                raise ValueError("availability includes event not in event rows")
+def _validate_old_format_availability(responses: list[ResponseCsvRowSchema]) -> None:
+    """With event rows, availability uses the old format (no duration)."""
+    for response in responses:
+        for parsed in response.availability:
+            if parsed.duration_minutes is not None:
+                raise ValueError("availability must use old format when event rows exist")
 
-        return self
 
-    @model_validator(mode="after")
-    def extract_and_deduplicate_events(self):
-        """Extract events from event_rows or response availability, deduplicate by start datetime."""
-        # If event_rows exist, use those for events
-        if self.event_rows:
-            self.events = [
-                EventSpec(
-                    start=row.start_dt,
-                    duration_minutes=row.duration_minutes,
-                    raw=row.name,
-                )
-                for row in self.event_rows
-            ]
-        else:
-            # Otherwise, collect from response availability and deduplicate by start datetime
-            unique_events_map = {}  # Key: start datetime, Value: EventSpec
-            for response in self.responses:
-                for event_spec in response.availability:
-                    event_start = event_spec.start
-                    if event_start not in unique_events_map:
-                        unique_events_map[event_start] = event_spec
+def _validate_events_exist_in_event_rows(
+    event_rows: list[EventRowCsvSchema], responses: list[ResponseCsvRowSchema]
+) -> None:
+    event_row_starts = {row.start_dt for row in event_rows if row.start_dt}
+    unknown_availability = [
+        parsed.raw
+        for response in responses
+        for parsed in response.availability
+        if parsed.start not in event_row_starts
+    ]
+    if unknown_availability:
+        raise ValueError(
+            "availability includes event not in event rows: "
+            f"{list(dict.fromkeys(unknown_availability))}"
+        )
 
-            self.events = list(unique_events_map.values())
 
-        return self
+def _extract_events(
+    event_rows: list[EventRowCsvSchema] | None, responses: list[ResponseCsvRowSchema]
+) -> list[EventSpec]:
+    """The event rows when they exist, else the availability deduplicated by start."""
+    if event_rows:
+        return [
+            EventSpec(start=row.start_dt, duration_minutes=row.duration_minutes, raw=row.name)
+            for row in event_rows
+        ]
+    unique_events_map = {}
+    for response in responses:
+        for event_spec in response.availability:
+            unique_events_map.setdefault(event_spec.start, event_spec)
+    return list(unique_events_map.values())
 
-    @model_validator(mode="after")
-    def fill_moot_session_columns(self):
-        """Fill Max Sessions or Min Interval Days when the form left out a moot question.
 
-        Runs after extract_and_deduplicate_events, which sets self.events.
-        """
-        if any(response.max_sessions is None for response in self.responses):
-            if len(self.events) != 1:
-                raise ValueError(
-                    "Max Sessions column missing from responses.csv; "
-                    "it can be left out only when the period has one event"
-                )
-            for response in self.responses:
-                response.max_sessions = 1
+def _fill_max_sessions(responses: list[ResponseCsvRowSchema], events: list[EventSpec]) -> None:
+    """Fill Max Sessions when the form left out the question because it was moot."""
+    if any(response.max_sessions is None for response in responses):
+        if len(events) != 1:
+            raise ValueError(
+                "Max Sessions column missing from responses.csv; "
+                "it can be left out only when the period has one event"
+            )
+        for response in responses:
+            response.max_sessions = 1
 
-        if any(response.min_interval_days is None for response in self.responses):
-            starts = sorted(event.start.date() for event in self.events)
-            gaps = [(later - earlier).days for earlier, later in itertools.pairwise(starts)]
-            if any(gap < MOOT_INTERVAL_DAYS for gap in gaps):
-                raise ValueError(
-                    "Min Interval Days column missing from responses.csv; "
-                    f"it can be left out only when events are {MOOT_INTERVAL_DAYS} "
-                    "or more days apart"
-                )
-            for response in self.responses:
-                response.min_interval_days = 0
 
-        return self
+def _fill_min_interval_days(responses: list[ResponseCsvRowSchema], events: list[EventSpec]) -> None:
+    """Fill Min Interval Days when the form left out the question because it was moot."""
+    if any(response.min_interval_days is None for response in responses):
+        starts = sorted(event.start.date() for event in events)
+        gaps = [(later - earlier).days for earlier, later in itertools.pairwise(starts)]
+        if any(gap < MOOT_INTERVAL_DAYS for gap in gaps):
+            raise ValueError(
+                "Min Interval Days column missing from responses.csv; "
+                f"it can be left out only when events are {MOOT_INTERVAL_DAYS} "
+                "or more days apart"
+            )
+        for response in responses:
+            response.min_interval_days = 0

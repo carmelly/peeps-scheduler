@@ -228,3 +228,29 @@ class TestMembersCsvFileSchema:
             )
 
         assert_error_for_model(e.value.errors(), "priority order")
+
+    def test_every_file_level_problem_is_reported(self, ctx):
+        """A duplicate id, an active member without email and a priority out of order: three errors."""
+        with pytest.raises(ValidationError) as e:
+            MembersCsvFileSchema.model_validate(
+                [
+                    member_data({"id": "1", "Index": "0", "Priority": "1"}),
+                    member_data(
+                        {
+                            "id": "1",
+                            "Index": "1",
+                            "Priority": "2",
+                            "Email Address": "",
+                            "Name": "Bob Beta",
+                            "Display Name": "Bob",
+                        }
+                    ),
+                ],
+                context={"ctx": ctx},
+            )
+
+        messages = [error["msg"] for error in e.value.errors()]
+        assert len(messages) == 3, messages
+        assert any("duplicate member id" in message for message in messages)
+        assert any("active members must have an email address" in message for message in messages)
+        assert any("priority order" in message for message in messages)

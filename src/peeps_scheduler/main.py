@@ -11,13 +11,13 @@ from peeps_scheduler.form_spec import write_form_spec
 from peeps_scheduler.members import add_member_to_file
 from peeps_scheduler.period_io import FilePeriodLoader, FilePeriodSaver, PeriodLoader, PeriodSaver
 from peeps_scheduler.scheduler import Scheduler
-from peeps_scheduler.validation import FileValidationError, MultiFileValidationError, PeriodData
+from peeps_scheduler.validation import FileValidationError, PeriodData
 
 
 def _load_or_exit(loader: PeriodLoader, period: str, **requirements) -> PeriodData:
     try:
         return loader.load(period, **requirements)
-    except (FileValidationError, MultiFileValidationError, FileNotFoundError) as exc:
+    except (FileValidationError, FileNotFoundError) as exc:
         logging.error(str(exc))
         sys.exit(1)
 

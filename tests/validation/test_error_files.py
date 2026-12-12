@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 import pytest
-from peeps_scheduler.validation import FileValidationError, MultiFileValidationError
+from peeps_scheduler.validation import FileValidationError
 from peeps_scheduler.validation.period import load_and_validate_period
 
 MEMBERS_HEADER = (
@@ -40,7 +40,7 @@ def write_period(tmp_path, members=MEMBERS, responses=RESPONSES, config=None, **
 
 
 def load_error(period_dir):
-    with pytest.raises((FileValidationError, MultiFileValidationError)) as exc_info:
+    with pytest.raises(FileValidationError) as exc_info:
         load_and_validate_period(str(period_dir), 2020)
     return exc_info.value
 
@@ -131,7 +131,31 @@ def test_errors_in_several_files_name_each_file(tmp_path):
 
     error = load_error(write_period(tmp_path, members=members, responses=responses))
 
-    assert isinstance(error, MultiFileValidationError)
+    # Errors in several files were a MultiFileValidationError; one type now holds every group.
     files = {Path(file_error.file_path).name for file_error in error.file_errors}
     assert files == {"members.csv", "responses.csv"}
     assert "period_config.json" not in str(error)
+
+
+def test_every_cross_file_problem_is_reported_with_its_files(tmp_path):
+    members = MEMBERS.replace("bob@test.com", "robert@test.com")
+    responses = RESPONSES.replace(",0,\n", ",0,Some Topic\n", 1)
+    config = {"partnership_requests": [{"requester_email": "x@t.com", "target_emails": []}]}
+
+    error = load_error(write_period(tmp_path, members=members, responses=responses, config=config))
+
+    groups = {
+        frozenset(Path(path).name for path in file_error.file_path.split(", ")): str(file_error)
+        for file_error in error.file_errors
+    }
+    assert set(groups) == {
+        frozenset({"responses.csv", "members.csv"}),
+        frozenset({"period_config.json", "members.csv"}),
+        frozenset({"period_config.json", "responses.csv"}),
+    }
+    assert "response email not found" in groups[frozenset({"responses.csv", "members.csv"})]
+    assert "requester email not found" in groups[frozenset({"period_config.json", "members.csv"})]
+    assert (
+        "topics missing from period_config.json"
+        in groups[frozenset({"period_config.json", "responses.csv"})]
+    )

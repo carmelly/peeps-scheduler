@@ -2,16 +2,29 @@
 
 import functools
 from pydantic import ValidationError
+from pydantic_core import InitErrorDetails, PydanticCustomError
 
 MAX_ERRORS_DISPLAYED = 10
 
 
-class CrossFileError(ValueError):
+class CheckFailures(ValueError):
+    """A check found several independent problems; each is reported on its own."""
+
+    def __init__(self, messages: list[str]):
+        self.messages = list(messages)
+        super().__init__("; ".join(self.messages))
+
+
+class CrossFileError(CheckFailures):
     """A check that compares several files failed; `files` names them."""
 
-    def __init__(self, files: list[str], message: str):
-        super().__init__(message)
+    def __init__(self, files: list[str], message: str | list[str]):
+        super().__init__([message] if isinstance(message, str) else message)
         self.files = list(files)
+
+
+def _messages_of(exc: ValueError) -> list[str]:
+    return exc.messages if isinstance(exc, CheckFailures) else [str(exc)]
 
 
 def in_files(*files: str):
@@ -25,11 +38,46 @@ def in_files(*files: str):
             except CrossFileError:
                 raise
             except ValueError as exc:
-                raise CrossFileError(list(files), str(exc)) from exc
+                raise CrossFileError(list(files), _messages_of(exc)) from exc
 
         return wrapper
 
     return decorator
+
+
+class ErrorCollector:
+    """Run checks and report every failure at once.
+
+    `raise_if_any` raises one ValidationError with one line per failure. Raised inside a
+    validator, pydantic reports each line as its own error; `ctx["files"]` names the
+    files of a cross-file failure.
+    """
+
+    def __init__(self):
+        self._lines: list[InitErrorDetails] = []
+
+    def run(self, check, *args, **kwargs) -> bool:
+        """Run one check; return False when it failed."""
+        try:
+            check(*args, **kwargs)
+        except ValueError as exc:
+            files = exc.files if isinstance(exc, CrossFileError) else []
+            for message in _messages_of(exc):
+                self.fail(message, files)
+            return False
+        return True
+
+    def fail(self, message: str, files: list[str] = ()) -> None:
+        ctx = {"message": message, **({"files": list(files)} if files else {})}
+        self._lines.append(
+            InitErrorDetails(
+                type=PydanticCustomError("check_failed", "{message}", ctx), loc=(), input=None
+            )
+        )
+
+    def raise_if_any(self, title: str) -> None:
+        if self._lines:
+            raise ValidationError.from_exception_data(title, self._lines)
 
 
 class FileValidationError(Exception):
@@ -47,6 +95,27 @@ class FileValidationError(Exception):
         self.file_path = file_path
         self.validation_error = validation_error
         self._errors = errors
+        self.file_errors = [self]
+
+    @classmethod
+    def from_groups(cls, file_errors: list["FileValidationError"]) -> "FileValidationError":
+        """One error for several file groups; a single group comes back as it is.
+
+        The errors of a combined error carry a `file` key with the path of their group.
+        """
+        if len(file_errors) == 1:
+            return file_errors[0]
+        combined = cls(
+            ", ".join(file_error.file_path for file_error in file_errors),
+            file_errors[0].validation_error,
+            errors=[
+                {**error, "file": file_error.file_path}
+                for file_error in file_errors
+                for error in file_error.errors()
+            ],
+        )
+        combined.file_errors = list(file_errors)
+        return combined
 
     def errors(self) -> list[dict]:
         """Return structured access to errors in Pydantic format."""
@@ -56,6 +125,12 @@ class FileValidationError(Exception):
 
     def __str__(self) -> str:
         """Return human-readable format with file context."""
+        if len(self.file_errors) > 1:
+            return "\n".join(
+                [f"Validation errors in {len(self.file_errors)} files:"]
+                + [str(file_error) for file_error in self.file_errors]
+            )
+
         lines = [f"Validation failed in {self.file_path}:"]
 
         # Get all errors
@@ -87,35 +162,5 @@ class FileValidationError(Exception):
         if len(all_errors) > MAX_ERRORS_DISPLAYED:
             remaining = len(all_errors) - MAX_ERRORS_DISPLAYED
             lines.append(f"  ... and {remaining} more error(s)")
-
-        return "\n".join(lines)
-
-
-class MultiFileValidationError(Exception):
-    """Aggregates validation errors from multiple files."""
-
-    def __init__(self, file_errors: list[FileValidationError]):
-        self.file_errors = file_errors
-
-    def all_errors(self) -> list[dict]:
-        """Return all errors with 'file' key added to each error dict."""
-        result = []
-        for file_error in self.file_errors:
-            for error_dict in file_error.errors():
-                # Add 'file' key to each error dict
-                error_with_file = {**error_dict, "file": file_error.file_path}
-                result.append(error_with_file)
-        return result
-
-    def __str__(self) -> str:
-        """Return human-readable format with all file errors combined."""
-        num_files = len(self.file_errors)
-        lines = [f"Validation errors in {num_files} files:"]
-
-        # Add each file's errors
-        for file_error in self.file_errors:
-            file_error_str = str(file_error)
-            # Append the file error block
-            lines.append(file_error_str)
 
         return "\n".join(lines)

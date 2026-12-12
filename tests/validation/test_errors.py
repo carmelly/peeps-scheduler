@@ -3,7 +3,7 @@
 from unittest.mock import Mock
 import pytest
 from pydantic import BaseModel, EmailStr, ValidationError, field_validator
-from peeps_scheduler.validation.errors import FileValidationError, MultiFileValidationError
+from peeps_scheduler.validation.errors import FileValidationError
 
 
 class SimpleModel(BaseModel):
@@ -253,61 +253,41 @@ class TestFileValidationErrorUseCases:
         assert "File-level (responses): Field required" in result
 
 
+# These tests covered MultiFileValidationError. One exception type now holds every file group,
+# so a caller that catches FileValidationError also catches errors in several files.
 @pytest.mark.unit
-class TestMultiFileValidationError:
-    """Test MultiFileValidationError aggregates errors from multiple files."""
+class TestFileValidationErrorGroups:
+    """FileValidationError.from_groups combines the errors of several file groups."""
 
-    def test_aggregates_multiple_file_errors(self, validation_error):
-        """Test aggregates multiple FileValidationErrors and mentions all files."""
+    def test_one_group_comes_back_as_it_is(self, validation_error):
+        error = FileValidationError("members.csv", validation_error)
+
+        assert FileValidationError.from_groups([error]) is error
+
+    def test_several_groups_make_one_error_that_names_each_file(self, validation_error):
         error1 = FileValidationError("members.csv", validation_error)
         error2 = FileValidationError("responses.csv", validation_error)
         error3 = FileValidationError("cancellations.json", validation_error)
 
-        multi_error = MultiFileValidationError([error1, error2, error3])
-        result = str(multi_error)
+        combined = FileValidationError.from_groups([error1, error2, error3])
+        result = str(combined)
 
-        # Should mention all 3 files in the error message
+        assert isinstance(combined, FileValidationError)
+        assert combined.file_errors == [error1, error2, error3]
+        assert "Validation errors in 3 files" in result
         assert "members.csv" in result
         assert "responses.csv" in result
         assert "cancellations.json" in result
-        # Should indicate it's a multi-file error
-        assert "3 files" in result
-
-    def test_all_errors_adds_file_context(self, validation_error):
-        """Test all_errors() method adds 'file' key to each error dict."""
-        error1 = FileValidationError("members.csv", validation_error)
-        error2 = FileValidationError("responses.csv", validation_error)
-
-        multi_error = MultiFileValidationError([error1, error2])
-        all_errors = multi_error.all_errors()
-
-        # Should have errors from both files
-        assert len(all_errors) > 0
-
-        # Each error dict should have 'file' key added
-        files_seen = set()
-        for error_dict in all_errors:
-            assert "file" in error_dict
-            files_seen.add(error_dict["file"])
-
-        # Should have errors from both files
-        assert "members.csv" in files_seen
-        assert "responses.csv" in files_seen
-
-    def test_str_format_with_multiple_files(self, validation_error):
-        """Test __str__() formats errors from multiple files clearly."""
-        error1 = FileValidationError("members.csv", validation_error)
-        error2 = FileValidationError("responses.csv", validation_error)
-
-        multi_error = MultiFileValidationError([error1, error2])
-        result = str(multi_error)
-
-        # Should have the header mentioning number of files
-        assert "Validation errors in 2 files" in result
-
-        # Should contain both file names
-        assert "members.csv" in result
-        assert "responses.csv" in result
-
-        # Should contain validation error details
         assert "Validation failed in" in result
+
+    def test_errors_of_several_groups_carry_their_file(self, validation_error):
+        error1 = FileValidationError("members.csv", validation_error)
+        error2 = FileValidationError("responses.csv", validation_error)
+
+        all_errors = FileValidationError.from_groups([error1, error2]).errors()
+
+        per_group = len(validation_error.errors())
+        assert len(all_errors) == 2 * per_group
+        assert [error["file"] for error in all_errors] == (
+            ["members.csv"] * per_group + ["responses.csv"] * per_group
+        )

@@ -1,7 +1,7 @@
 import logging
 import re
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-from peeps_scheduler.validation.errors import CrossFileError, in_files
+from peeps_scheduler.validation.errors import CheckFailures, ErrorCollector, in_files
 from peeps_scheduler.validation.fields import EmailAddressStr, EventSpecList, SessionTypeMap
 from peeps_scheduler.validation.file_schemas.attendance_json import (
     ActualAttendanceJsonSchema,
@@ -132,10 +132,12 @@ class PeriodFileSchema(BaseModel):
 
     @model_validator(mode="after")
     def validate_cross_file(self):
+        """Run every cross-file check and report each failure with its files."""
+        errors = ErrorCollector()
         member_rows = self.members.root
         member_by_id = {row.id: row for row in member_rows}
         member_emails = {normalize_email_for_match(row.email_address) for row in member_rows}
-        validate_response_members(member_rows, self.responses.responses)
+        errors.run(validate_response_members, member_rows, self.responses.responses)
 
         member_availability_by_email = {
             normalize_email_for_match(row.email_address): row.availability
@@ -151,9 +153,7 @@ class PeriodFileSchema(BaseModel):
             )
 
         offered_event_starts = {event.start for event in self.events}
-        for availability in member_availability_by_email.values():
-            if any(event.start not in offered_event_starts for event in availability):
-                raise ValueError("availability event not offered")
+        errors.run(validate_availability_offered, offered_event_starts, self.responses.responses)
 
         roster_entries: list[RosterEntryJsonSchema] = []
 
@@ -169,17 +169,18 @@ class PeriodFileSchema(BaseModel):
         roster_files = ["members.csv"]
         roster_files += ["results.json"] if self.results else []
         roster_files += ["actual_attendance.json"] if self.attendance else []
-        in_files(*roster_files)(validate_roster_entries)(member_by_id, roster_entries)
-        validate_partnerships(member_emails, self.partnership_requests)
-        validate_cancellations(
+        errors.run(in_files(*roster_files)(validate_roster_entries), member_by_id, roster_entries)
+        errors.run(validate_partnerships, member_emails, self.partnership_requests)
+        errors.run(
+            validate_cancellations,
             offered_event_starts,
             member_emails,
             member_availability_by_email,
             self.cancelled_events,
             self.cancelled_member_availability,
         )
-        validate_session_types(offered_event_starts, self.session_types)
-        validate_topics(self.topics)
+        errors.run(validate_session_types, offered_event_starts, self.session_types)
+        errors.run(validate_topics, self.topics)
         # Topics in period_config.json and Deep Dive Topics votes in responses.csv must
         # come together. One without the other means the month was set up wrong (the
         # topic list or the form question is missing). Fail here rather than assign
@@ -187,22 +188,15 @@ class PeriodFileSchema(BaseModel):
         has_response_topics = any(
             response.deep_dive_topics for response in self.responses.responses
         )
+        topic_files = ["period_config.json", "responses.csv"]
         if self.topics and not has_response_topics and self.responses.responses:
-            raise CrossFileError(
-                ["period_config.json", "responses.csv"],
-                "Deep Dive Topics missing from responses.csv",
-            )
+            errors.fail("Deep Dive Topics missing from responses.csv", topic_files)
         if has_response_topics and not self.topics:
-            raise CrossFileError(
-                ["period_config.json", "responses.csv"], "topics missing from period_config.json"
-            )
-        filter_response_topics(self.responses.responses, self.topics)
-        validate_event_references(
-            offered_event_starts,
-            self.results,
-            self.attendance,
-        )
+            errors.fail("topics missing from period_config.json", topic_files)
+        errors.run(validate_event_references, offered_event_starts, self.results, self.attendance)
 
+        errors.raise_if_any(type(self).__name__)
+        filter_response_topics(self.responses.responses, self.topics)
         return self
 
 
@@ -225,10 +219,28 @@ def validate_response_members(
         if not member.active:
             inactive_names.append(response.full_name)
 
+    messages = []
     if missing_emails:
-        raise ValueError(f"response email not found: {sorted(set(missing_emails))}")
+        messages.append(f"response email not found: {sorted(set(missing_emails))}")
     if inactive_names:
-        raise ValueError(f"response from inactive member: {sorted(set(inactive_names))}")
+        messages.append(f"response from inactive member: {sorted(set(inactive_names))}")
+    if messages:
+        raise CheckFailures(messages)
+
+
+@in_files("period_config.json", "responses.csv")
+def validate_availability_offered(
+    offered_event_starts: set, responses: list[ResponseCsvRowSchema]
+) -> None:
+    """Ensure each availability event is an offered event; name the others as typed."""
+    not_offered = [
+        event.raw
+        for response in responses
+        for event in response.availability
+        if event.start not in offered_event_starts
+    ]
+    if not_offered:
+        raise ValueError(f"availability event not offered: {list(dict.fromkeys(not_offered))}")
 
 
 def validate_roster_entries(
@@ -247,10 +259,13 @@ def validate_roster_entries(
         if entry.name.casefold() != member.display_name.casefold():
             name_mismatches.append(entry.id)
 
+    messages = []
     if missing_roster_ids:
-        raise ValueError(f"roster id not found: {sorted(set(missing_roster_ids))}")
+        messages.append(f"roster id not found: {sorted(set(missing_roster_ids))}")
     if name_mismatches:
-        raise ValueError(f"display name mismatch for roster id(s): {sorted(set(name_mismatches))}")
+        messages.append(f"display name mismatch for roster id(s): {sorted(set(name_mismatches))}")
+    if messages:
+        raise CheckFailures(messages)
 
 
 @in_files("period_config.json", "members.csv")
@@ -262,14 +277,15 @@ def validate_partnerships(
     if not partnerships:
         return
 
+    messages = []
     requester_emails = set(request.requester_email for request in partnerships)
     if len(requester_emails) != len(partnerships):
-        raise ValueError("duplicate requester email in partnerships")
+        messages.append("duplicate requester email in partnerships")
 
     for request in partnerships:
         requester_email = request.requester_email
         if normalize_email_for_match(requester_email) not in member_emails:
-            raise ValueError(f"requester email not found: {requester_email}")
+            messages.append(f"requester email not found: {requester_email}")
 
         missing_emails = [
             target_email
@@ -277,7 +293,10 @@ def validate_partnerships(
             if normalize_email_for_match(target_email) not in member_emails
         ]
         if missing_emails:
-            raise ValueError(f"target email not found: {sorted(set(missing_emails))}")
+            messages.append(f"target email not found: {sorted(set(missing_emails))}")
+
+    if messages:
+        raise CheckFailures(messages)
 
 
 def _normalize_topic(value: str) -> str:
@@ -311,19 +330,24 @@ def validate_topics(topics: list[str] | None) -> None:
     if not topics:
         return
 
+    messages = []
     normalized_lookup: dict[str, str] = {}
     for topic in topics:
         if not isinstance(topic, str):
-            raise ValueError("topics must be strings")
+            messages.append("topics must be strings")
+            continue
         normalized = _normalize_topic(topic)
         if not normalized:
-            raise ValueError("topics cannot be blank")
+            messages.append("topics cannot be blank")
+            continue
         if normalized in normalized_lookup and normalized_lookup[normalized] != topic:
-            raise ValueError(
+            messages.append(
                 "topics contains duplicate entries after normalization: "
                 f"'{normalized_lookup[normalized]}' and '{topic}'"
             )
         normalized_lookup.setdefault(normalized, topic)
+    if messages:
+        raise CheckFailures(list(dict.fromkeys(messages)))
 
 
 def filter_response_topics(responses: list, topics: list[str] | None) -> None:
@@ -357,12 +381,13 @@ def validate_cancellations(
             raise ValueError("cancellations require responses with events")
         return
 
+    messages = []
     if cancelled_events:
         missing_cancelled = [
             event.raw for event in cancelled_events if event.start not in event_starts
         ]
         if missing_cancelled:
-            raise ValueError(f"cancelled event not found: {missing_cancelled}")
+            messages.append(f"cancelled event not found: {missing_cancelled}")
 
     if cancelled_availability:
         missing_emails = [
@@ -371,7 +396,7 @@ def validate_cancellations(
             if normalize_email_for_match(entry.member_email) not in member_emails
         ]
         if missing_emails:
-            raise ValueError(
+            messages.append(
                 f"cancelled availability email not found: {sorted(set(missing_emails))}"
             )
 
@@ -381,20 +406,29 @@ def validate_cancellations(
                 if event.start not in event_starts:
                     missing_events.append(event.raw)
         if missing_events:
-            raise ValueError(f"cancelled availability event not found: {missing_events}")
+            messages.append(f"cancelled availability event not found: {missing_events}")
 
-        # Check that cancelled events were in the member's original availability
+        # A cancelled event must be in the member's original availability. Unknown members
+        # and unknown events are reported above, so they are left out here.
         for entry in cancelled_availability:
             member_email_norm = normalize_email_for_match(entry.member_email)
+            if member_email_norm not in member_emails:
+                continue
             member_avail = member_availability_by_email.get(member_email_norm, [])
             member_starts = {event.start for event in member_avail}
             missing_member_events = [
-                event.raw for event in entry.events if event.start not in member_starts
+                event.raw
+                for event in entry.events
+                if event.start in event_starts and event.start not in member_starts
             ]
             if missing_member_events:
-                raise ValueError(
-                    f"cancelled availability event not in member's original availability for {entry.member_email}: {missing_member_events}"
+                messages.append(
+                    "cancelled availability event not in member's original availability "
+                    f"for {entry.member_email}: {missing_member_events}"
                 )
+
+    if messages:
+        raise CheckFailures(messages)
 
 
 @in_files("responses.csv", "results.json")

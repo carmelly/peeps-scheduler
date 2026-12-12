@@ -9,6 +9,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from peeps_scheduler.validation.errors import ErrorCollector
 from peeps_scheduler.validation.fields import (
     OptionalEmailAddressStr,
     PersonNameStr,
@@ -52,38 +53,32 @@ class MemberCsvRowSchema(BaseModel):
 
 class MembersCsvFileSchema(RootModel[list[MemberCsvRowSchema]]):
     @model_validator(mode="after")
-    def validate_unique_fields(self):
+    def validate_rows(self):
+        """Run every file-level check and report each failure."""
         rows = self.root
+        errors = ErrorCollector()
 
-        member_ids = [row.id for row in rows]
-        validate_unique(member_ids, msg="duplicate member id")
-
-        indices = [row.index for row in rows]
-        validate_unique(indices, msg="duplicate index")
-
+        errors.run(validate_unique, [row.id for row in rows], msg="duplicate member id")
+        errors.run(validate_unique, [row.index for row in rows], msg="duplicate index")
         emails = [normalize_email_for_match(row.email_address) for row in rows if row.email_address]
-        validate_unique(emails, msg="duplicate email")
-
+        errors.run(validate_unique, emails, msg="duplicate email")
         names = [row.full_name.casefold() for row in rows if row.full_name]
-        validate_unique(names, msg="duplicate name")
-
+        errors.run(validate_unique, names, msg="duplicate name")
         display_names = [row.display_name.casefold() for row in rows]
-        validate_unique(display_names, msg="duplicate display name")
+        errors.run(validate_unique, display_names, msg="duplicate display name")
+        errors.run(_validate_active_member_email, rows)
+        errors.run(_validate_priority_order, rows)
 
+        errors.raise_if_any(type(self).__name__)
         return self
 
-    @model_validator(mode="after")
-    def validate_active_member_email(self):
-        rows = self.root
-        for row in rows:
-            if row.active and row.email_address is None:
-                raise ValueError("active members must have an email address")
-        return self
 
-    @model_validator(mode="after")
-    def validate_priority_order(self):
-        rows = sorted(self.root, key=lambda row: row.index)
-        priorities = [row.priority for row in rows]
-        if priorities != sorted(priorities, reverse=True):
-            raise ValueError("priority order must be non-increasing by index")
-        return self
+def _validate_active_member_email(rows: list[MemberCsvRowSchema]) -> None:
+    if any(row.active and row.email_address is None for row in rows):
+        raise ValueError("active members must have an email address")
+
+
+def _validate_priority_order(rows: list[MemberCsvRowSchema]) -> None:
+    priorities = [row.priority for row in sorted(rows, key=lambda row: row.index)]
+    if priorities != sorted(priorities, reverse=True):
+        raise ValueError("priority order must be non-increasing by index")
