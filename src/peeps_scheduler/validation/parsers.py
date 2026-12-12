@@ -68,16 +68,14 @@ def parse_event_name(event_name: str, year: int, tz: datetime.tzinfo) -> EventSp
         except ValueError:
             continue
     if start_dt is None:
-        raise ValueError(f"invalid event name: {event_name}")
+        raise ValueError(f"invalid event name: {raw}")
     start_dt = start_dt.replace(tzinfo=tz)  # Set timezone
 
     # Validate weekday
     given_weekday = start_part.strip().split()[1].lower()  # Second part because we added year
     actual_weekday = start_dt.strftime("%A").lower()
     if given_weekday != actual_weekday:
-        raise ValueError(
-            f"weekday does not match date: {event_name} (weekday should be {actual_weekday})"
-        )
+        raise ValueError(f"weekday does not match date: {raw} (weekday should be {actual_weekday})")
 
     # Derive duration if end_part is given
     duration_minutes = None
@@ -91,7 +89,7 @@ def parse_event_name(event_name: str, year: int, tz: datetime.tzinfo) -> EventSp
             except ValueError:
                 continue
         if end_time is None:
-            raise ValueError(f"invalid event duration: {event_name}")
+            raise ValueError(f"invalid event duration: {raw}")
         end_dt = start_dt.replace(hour=end_time.hour, minute=end_time.minute)
         if end_dt <= start_dt:
             raise ValueError("end time must be after start time")

@@ -77,6 +77,19 @@ class TestParseEventName:
         with pytest.raises(ValueError, match=r"weekday does not match"):
             parse_event_name(event_name, ctx.year, ctx.tz)
 
+    @pytest.mark.parametrize(
+        "event_name, message",
+        [
+            ("Friday January 4th - 1pm (studio B)", "weekday does not match date"),
+            ("Saturday January 4th - 1pm (studio B) to soon", "invalid event duration"),
+            ("Saturday Jan 4th (studio B) 1pm", "invalid event name"),
+        ],
+    )
+    def test_error_shows_the_event_name_as_typed(self, ctx, event_name, message):
+        with pytest.raises(ValueError) as e:
+            parse_event_name(event_name, ctx.year, ctx.tz)
+        assert str(e.value).startswith(f"{message}: {event_name}")
+
     def test_end_time_before_start_raises(self, ctx):
         """Test that end time before start time raises ValueError."""
         event_name = "Saturday January 4 - 3pm to 1pm"
