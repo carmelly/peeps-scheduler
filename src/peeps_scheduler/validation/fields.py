@@ -119,6 +119,8 @@ def validate_person_name(v):
         if ch in {" ", "-", "'", "."}:
             continue
         raise ValueError("must contain only letters, spaces, hyphens, apostrophes, or periods")
+    if not any(_is_letter(ch) for ch in v):
+        raise ValueError("must contain at least one letter")
     return v
 
 

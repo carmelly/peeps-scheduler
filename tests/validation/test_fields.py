@@ -48,6 +48,12 @@ class TestPersonNameStr:
             self.MockNameSchema.model_validate({"name": v})
         assert_error_for_field(e.value.errors(), "name", "must not be empty")
 
+    @pytest.mark.parametrize("v", ["...", "---", "' -", "."])
+    def test_name_without_a_letter_raises(self, v):
+        with pytest.raises(ValidationError) as e:
+            self.MockNameSchema.model_validate({"name": v})
+        assert_error_for_field(e.value.errors(), "name", "must contain at least one letter")
+
     @pytest.mark.parametrize(
         "v, msg",
         [
